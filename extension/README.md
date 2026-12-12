@@ -11,7 +11,7 @@ A browser extension (Edge, Chrome and other Chromium browsers) that fills the op
 - **Never:** submits a form, fills passwords, codes, money or another person's fields, ticks consent boxes.
 
 ## Inbox
-- **Automatic, only new ones:** open LinkedIn → My items → Saved posts / Saved jobs, Instagram → Saved → **only the collection(s) named in ⚙ → "IG qovluq"** (default **MYL**; "All posts" is never sent), Facebook → Saved. What is on the screen goes to the Inbox; scroll to send more. ⚙ → "FB hamısı" off = only the Facebook list named **MYL**.
+- **Automatic, only new ones:** open LinkedIn → My items → Saved posts / Saved jobs, Instagram → Saved → **only the collection(s) named in ⚙ → "IG qovluq"** (default **MYL**; "All posts" is never sent), Facebook → Saved → **only the list(s) named in ⚙ → "FB siyahı"** (default **MYL**; all saved items are never sent). What is on the screen goes to the Inbox; scroll to send more.
 - **LinkedIn message:** open the conversation → "→ MYL" button. Read only: nothing is ever written on LinkedIn.
 - **Anything else:** right click → "→ MYL" (a page, a link, selected text), or Alt+Shift+S.
 - **AI sorting** (`supabase/functions/capture`): each new item gets its Kind (job, resource, idea, to-do, question) and a one-line comment; for a job: role, organisation, place, deadline.

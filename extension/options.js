@@ -99,13 +99,13 @@ $("#password").onkeydown = (e) => { if (e.key === "Enter") $("#signin").click();
 $("#signout").onclick = async () => { await chrome.runtime.sendMessage({ type: "signout" }); showAccount(); };
 showAccount();
 
-const { autoCapture, savedAll, igFolders } = await chrome.storage.local.get({ autoCapture: true, savedAll: true, igFolders: "MYL" });
+const { autoCapture, igFolders, fbLists } = await chrome.storage.local.get({ autoCapture: true, igFolders: "MYL", fbLists: "MYL" });
 $("#auto").checked = autoCapture;
-$("#all").checked = savedAll;
 $("#igFolders").value = igFolders;
 $("#igFolders").onchange = async () => { await chrome.storage.local.set({ igFolders: $("#igFolders").value.trim() || "MYL" }); saved(); };
 $("#auto").onchange = async () => { await chrome.storage.local.set({ autoCapture: $("#auto").checked }); saved(); };
-$("#all").onchange = async () => { await chrome.storage.local.set({ savedAll: $("#all").checked }); saved(); };
+$("#fbLists").value = fbLists;
+$("#fbLists").onchange = async () => { await chrome.storage.local.set({ fbLists: $("#fbLists").value.trim() || "MYL" }); saved(); };
 
 $("#forget").onclick = async () => {
   if (!confirm("Öyrənilmiş xana adları silinsin?")) return;

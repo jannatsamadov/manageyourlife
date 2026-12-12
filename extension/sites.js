@@ -1,6 +1,6 @@
 // LinkedIn / Instagram / Facebook (#208): on the pages the owner opens, the saved things on screen go to the MYL Inbox
 // (only new ones): LinkedIn saved posts and saved jobs; Instagram only the collections named in ⚙ (default "MYL");
-// Facebook "Saved" (or, with the setting off, only the list named "MYL"). In a LinkedIn conversation a "→ MYL" button sends it (read
+// Facebook only the saved lists named in ⚙ (default "MYL"). In a LinkedIn conversation a "→ MYL" button sends it (read
 // only: nothing is ever written on LinkedIn). The script reads only what is on the screen and
 // makes no requests to the site; sending goes through the background (bg.js).
 (() => {
@@ -10,7 +10,7 @@
   // A collection name as Instagram writes it in the address ("Job ideas" ~ "job-ideas").
   const slug = (s) => {
     try { s = decodeURIComponent(s); } catch { /* as it is */ }
-    return s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().trim().replace(/[\s_-]+/g, "-");
+    return s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\u0131/g, "i").replace(/\u0259/g, "e").trim().replace(/[\s_-]+/g, "-");
   };
   const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); };
   // LinkedIn / Facebook lines that say nothing about the post.
@@ -125,7 +125,7 @@
   }
 
   // What this page offers: { auto: items to send now } or { button: an item to send on click }.
-  function scan(doc, href, opts = { all: true, igFolders: ["MYL"] }) {
+  function scan(doc, href, opts = { igFolders: ["MYL"], fbLists: ["MYL"] }) {
     let u;
     try { u = new URL(href); } catch { return {}; }
     const host = u.hostname, path = u.pathname;
@@ -141,10 +141,13 @@
       const folders = (opts.igFolders || ["MYL"]).map(slug);
       if (name && slug(name) !== "all-posts" && folders.includes(slug(name))) return { auto: instagramCollection(doc) };
     }
+    // Facebook the same: only the saved lists the owner named (⚙ → "FB siyahı", default MYL), never all saved items
+    // (owner, 2026-12-13: "Facebook'u da elə. Yəni siyahı").
     if (/facebook\.com$/.test(host) && path.startsWith("/saved")) {
-      if (opts.all) return { auto: facebookList(doc, href) };
       if (!u.searchParams.get("list_id")) return {};
-      const named = [...doc.querySelectorAll("[role=main] h1, [role=main] h2, [role=main] [role=heading], title")].some((h) => lines(h)[0]?.toLowerCase().replace(/\s*\|.*$/, "") === "myl");
+      const lists = (opts.fbLists || ["MYL"]).map(slug);
+      const named = [...doc.querySelectorAll("[role=main] h1, [role=main] h2, [role=main] [role=heading], title")]
+        .some((h) => lists.includes(slug((lines(h)[0] || "").replace(/\s*\|.*$/, ""))));
       if (named) return { auto: facebookList(doc, href) };
     }
     return {};
@@ -209,8 +212,9 @@
   }
 
   async function run() {
-    const { autoCapture, savedAll, igFolders } = await chrome.storage.local.get({ autoCapture: true, savedAll: true, igFolders: "MYL" });
-    const found = scan(document, location.href, { all: savedAll, igFolders: igFolders.split(",").map((s) => s.trim()).filter(Boolean) });
+    const { autoCapture, igFolders, fbLists } = await chrome.storage.local.get({ autoCapture: true, igFolders: "MYL", fbLists: "MYL" });
+    const names = (v) => v.split(",").map((s) => s.trim()).filter(Boolean);
+    const found = scan(document, location.href, { igFolders: names(igFolders), fbLists: names(fbLists) });
     setButton(found.button);
     if (autoCapture && found.auto?.length) autoSend(found.auto);
   }
