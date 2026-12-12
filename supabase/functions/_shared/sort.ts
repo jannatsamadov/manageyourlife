@@ -57,7 +57,8 @@ async function sortBatch(db: SupabaseClient, workspaceId: string, userId: string
     "the user must do (reply to someone, a meeting, a deadline that is not an application); question = a question to answer.",
     'type — the exact kind in 1–3 English words ("Workshop", "Conference", "Internship", "PhD position", "Fellowship", "Article", "GitHub repo").',
     "title — what the item is about, at most 80 characters, in the item's own language: the name of the job / event / call /",
-    "thing (role and organisation for a job). Never the author's name or LinkedIn headline.",
+    "thing (role and organisation for a job), written from the text. The \"Saved as\" line is often the author's name, LinkedIn",
+    "headline or a company line (\"Senior Engineer | AI | IBM\", \"View company: …\", \"Founder, X | MBA\") — then never reuse it.",
     "note — one short sentence in Azerbaijani: what it is and why it may matter (no praise, no guessing).",
     "org, place (city and country, or \"online\"), when (event dates: YYYY-MM-DD or YYYY-MM-DD..YYYY-MM-DD), deadline (last day",
     `to apply or register, YYYY-MM-DD) — null when the text does not say. Today is ${today}.`,
@@ -65,7 +66,7 @@ async function sortBatch(db: SupabaseClient, workspaceId: string, userId: string
     "the page the item is about; null when no link fits. register — true when that link is where one applies or registers.",
     "Items:",
     ...items.map((x, i) => [
-      `${i}. [${x.source}${x.author ? ` · ${x.author}` : ""}] ${x.title}`,
+      `${i}. [${x.source}${x.author ? ` · ${x.author}` : ""}] Saved as: ${x.title}`,
       x.text.slice(0, 900),
       links[i].length ? `Links: ${links[i].map((u, k) => `${k + 1}) ${u}`).join("  ")}` : "Links: none",
     ].join("\n")),
@@ -98,10 +99,13 @@ async function sortBatch(db: SupabaseClient, workspaceId: string, userId: string
     const { data: row } = await db.from("items").select("props, body, url, due_on").eq("id", item.id).single();
     let body: string | null = row?.body ?? null;
     if (body) for (const [short, full] of real) if (short !== full && raw[i].includes(short)) body = body.split(short).join(full);
+    // No main link from the AI: a short link the item already opens is still replaced by its real address.
+    const own = row?.url ? real.get(row.url.replace(/[.,;:!?…]+$/, "")) : undefined;
+    const url = main ?? (own && own !== row?.url ? own : null);
     await db.from("items").update({
       props: { ...(row?.props ?? {}), kind },
       ...(title ? { title } : {}),
-      ...(main ? { url: main } : {}),
+      ...(url ? { url } : {}),
       ...(body !== (row?.body ?? null) ? { body } : {}),
       ...(isDay(deadline) && !row?.due_on ? { due_on: deadline } : {}),
     }).eq("id", item.id);
