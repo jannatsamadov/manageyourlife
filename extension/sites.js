@@ -1,12 +1,17 @@
 // LinkedIn / Instagram / Facebook (#208): on the pages the owner opens, the saved things on screen go to the MYL Inbox
-// (only new ones): LinkedIn saved posts and saved jobs; Instagram "All posts" and Facebook "Saved" (or, with the
-// setting off, only the collection / list named "MYL"). In a LinkedIn conversation a "→ MYL" button sends it (read
+// (only new ones): LinkedIn saved posts and saved jobs; Instagram only the collections named in ⚙ (default "MYL");
+// Facebook "Saved" (or, with the setting off, only the list named "MYL"). In a LinkedIn conversation a "→ MYL" button sends it (read
 // only: nothing is ever written on LinkedIn). The script reads only what is on the screen and
 // makes no requests to the site; sending goes through the background (bg.js).
 (() => {
   if (window.__mylSites) return;
 
   const lines = (el) => (el?.innerText || el?.textContent || "").split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  // A collection name as Instagram writes it in the address ("Job ideas" ~ "job-ideas").
+  const slug = (s) => {
+    try { s = decodeURIComponent(s); } catch { /* as it is */ }
+    return s.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().trim().replace(/[\s_-]+/g, "-");
+  };
   const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); };
   // LinkedIn / Facebook lines that say nothing about the post.
   const NOISE = /^(\d+\s*(s|m|h|d|w|mo|yr|y|min|hr|hrs|day|days|week|weeks)\b.*|•.*|follow|following|connect|message|like|comment|repost|send|share|save|saved|unsave|more|see more|…more|\.\.\.more|visible to.*|promoted|edited|\d+(st|nd|rd|th)\+?|1st|2nd|3rd\+?|view .*profile.*|reactions?|\d+ (comments?|reposts?|likes?)|status is (online|offline|reachable)|…\s*see more|view company: .*|[\d.,]+[km]? followers)$/i;
@@ -120,7 +125,7 @@
   }
 
   // What this page offers: { auto: items to send now } or { button: an item to send on click }.
-  function scan(doc, href, opts = { all: true }) {
+  function scan(doc, href, opts = { all: true, igFolders: ["MYL"] }) {
     let u;
     try { u = new URL(href); } catch { return {}; }
     const host = u.hostname, path = u.pathname;
@@ -129,10 +134,12 @@
       if (path.startsWith("/my-items/saved-jobs")) return { auto: linkedinJobs(doc) };
       if (path.startsWith("/messaging/thread/")) return { button: () => linkedinThread(doc, href) };
     }
+    // Instagram: only the collections the owner named (⚙ → "IG qovluq", default MYL), never "All posts"
+    // (owner, 2026-12-13: "bütün savedləri … elə istəmirəm, ancaq bəlli qovluqdakı savedlər").
     if (/instagram\.com$/.test(host)) {
       const name = path.match(/^\/[^/]+\/saved\/([^/]+)\//)?.[1];
-      const n = name && decodeURIComponent(name).toLowerCase();
-      if (n === "myl" || (opts.all && n === "all-posts")) return { auto: instagramCollection(doc) };
+      const folders = (opts.igFolders || ["MYL"]).map(slug);
+      if (name && slug(name) !== "all-posts" && folders.includes(slug(name))) return { auto: instagramCollection(doc) };
     }
     if (/facebook\.com$/.test(host) && path.startsWith("/saved")) {
       if (opts.all) return { auto: facebookList(doc, href) };
@@ -202,8 +209,8 @@
   }
 
   async function run() {
-    const { autoCapture, savedAll } = await chrome.storage.local.get({ autoCapture: true, savedAll: true });
-    const found = scan(document, location.href, { all: savedAll });
+    const { autoCapture, savedAll, igFolders } = await chrome.storage.local.get({ autoCapture: true, savedAll: true, igFolders: "MYL" });
+    const found = scan(document, location.href, { all: savedAll, igFolders: igFolders.split(",").map((s) => s.trim()).filter(Boolean) });
     setButton(found.button);
     if (autoCapture && found.auto?.length) autoSend(found.auto);
   }
