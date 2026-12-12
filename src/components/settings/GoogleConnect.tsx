@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Calendar, Loader2, ListChecks, RefreshCw, AlertTriangle } from "lucide-react";
+import { Calendar, Loader2, ListChecks, RefreshCw, AlertTriangle, Mail, Check } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
@@ -11,6 +11,7 @@ const NEEDED = [
   { scope: "https://www.googleapis.com/auth/calendar.events", label: "Calendar" },
   { scope: "https://www.googleapis.com/auth/tasks", label: "Tasks" },
 ];
+const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "never";
@@ -20,7 +21,7 @@ export default function GoogleConnect() {
   const [conn, setConn] = useState<Tables<"google_connections"> | null>(null);
   const [loading, setLoading] = useState(true);
   const [calendars, setCalendars] = useState<GoogleCalendar[]>([]);
-  const [busy, setBusy] = useState<"connect" | "import" | "sync" | "disconnect" | null>(null);
+  const [busy, setBusy] = useState<"connect" | "gmail" | "import" | "sync" | "disconnect" | null>(null);
 
   const load = useCallback(async () => {
     const c = await getGoogleConnection();
@@ -54,7 +55,9 @@ export default function GoogleConnect() {
     }
   };
 
-  const connect = () => run("connect", connectGoogle);
+  const connect = () => run("connect", () => connectGoogle());
+  const connectGmail = () => run("gmail", () => connectGoogle(true));
+  const hasGmail = !!conn?.scopes.includes(GMAIL_SCOPE);
 
   const importTasks = () =>
     run("import", async () => {
@@ -157,6 +160,26 @@ export default function GoogleConnect() {
                 </button>
               </TooltipTrigger>
               <TooltipContent>Open Google Tasks → tasks. Last: {when(conn.last_tasks_import_at)}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                {hasGmail ? (
+                  <span className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm text-muted-foreground">
+                    <Check className="h-4 w-4 text-green-500" />
+                    Gmail
+                  </span>
+                ) : (
+                  <button onClick={connectGmail} disabled={!!busy || !!conn.last_error} className={button}>
+                    {spin("gmail", Mail)}
+                    Gmail
+                  </button>
+                )}
+              </TooltipTrigger>
+              <TooltipContent>
+                {hasGmail
+                  ? `Starred or "MYL"-labelled mails → Inbox, every 10 min. Last: ${when(conn.gmail_checked_at)}`
+                  : `Starred or "MYL"-labelled mails → Inbox (read only). Google may say "unverified app": Advanced → Continue`}
+              </TooltipContent>
             </Tooltip>
             <button
               onClick={disconnect}

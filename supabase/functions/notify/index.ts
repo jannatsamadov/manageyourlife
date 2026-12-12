@@ -1,9 +1,12 @@
-// Phone notifications (#20, #11): once a day, from 09:00 in the user's time zone, the linked Telegram chat gets what
-// is late, what is due today and in the next 3 days, and the user's own open tasks (Who: Me). pg_cron calls this every
-// hour; a user gets at most one message a day (telegram_links.notified_on), so an extra call sends nothing. The app's
-// own session with {"test": true} sends that user's message at once (to try it). No AI here.
+// Notifications (#20, #11): once a day, from 09:00 in the user's time zone, the user hears what is late, what is due
+// today and in the next 3 days, and their own open tasks (Who: Me) — in the linked Telegram chat and as a system
+// notification on every browser / device that turned "Notifications" on (Web Push, push_subscriptions). pg_cron calls
+// this every hour; each channel row gets at most one message a day (notified_on), so an extra call sends nothing. The
+// app's own session with {"test": true} sends that user's message at once (to try it; "only": "push" | "telegram").
+// No AI here.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 import { scopeOf } from "../_shared/items.ts";
+import { type PushKeys, sendPush } from "../_shared/webpush.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -17,8 +20,13 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN")!;
 const APP = "https://manageyourlife.netlify.app";
 const SEND_FROM_HOUR = 9, SOON_DAYS = 3, MAX_LINES = 8;
+const PUSH: PushKeys | null = Deno.env.get("VAPID_PRIVATE_KEY")
+  ? { publicKey: Deno.env.get("VAPID_PUBLIC_KEY")!, privateKey: Deno.env.get("VAPID_PRIVATE_KEY")!, subject: APP }
+  : null;
 
 type Link = { user_id: string; chat_id: number; time_zone: string; notified_on: string | null };
+type Sub = { id: string; user_id: string; endpoint: string; p256dh: string; auth: string; time_zone: string; notified_on: string | null };
+type Digest = { html: string; push: { title: string; body: string; url: string; tag: string } };
 type Task = { number: number | null; title: string; due_on: string | null; due_time: string | null; props: Record<string, unknown> };
 
 // The user's local day (YYYY-MM-DD) and hour.
@@ -35,9 +43,9 @@ const dm = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}`;
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const line = (t: Task, tail = "") => `• ${t.number ? `#${t.number} ` : ""}${esc(t.title.slice(0, 90))}${tail}`;
 
-// The message for one user, or null when there is nothing to say.
-async function messageFor(link: Link, today: string): Promise<string | null> {
-  const { workspaces } = await scopeOf(db, link.user_id);
+// The day's digest for one user (Telegram HTML + a short notification), or null when there is nothing to say.
+async function digestFor(userId: string, today: string): Promise<Digest | null> {
+  const { workspaces } = await scopeOf(db, userId);
   const { data, error } = await db.from("items").select("number, title, due_on, due_time, props")
     .in("workspace_id", workspaces).eq("type", "task").in("status", ["todo", "doing", "waiting"]).is("deleted_at", null)
     .order("due_on", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true }).limit(500);
@@ -60,10 +68,18 @@ async function messageFor(link: Link, today: string): Promise<string | null> {
   block("Bu gün son gün", due, (t) => (t.due_time ? ` — ${t.due_time}` : ""));
   block(`Yaxın ${SOON_DAYS} gün`, soon, (t) => ` — ${dm(t.due_on!)} (${daysBetween(today, t.due_on!)} gün)`);
   block(`Sizin işlər (${mine.length})`, mine, () => "");
-  return out.join("\n");
+
+  // A notification shows a few lines: counts in the title, the most urgent tasks in the body.
+  const counts = [late.length && `${late.length} gecikib`, due.length && `${due.length} bu gün`, soon.length && `${soon.length} yaxın günlərdə`]
+    .filter(Boolean).join(" · ");
+  const top = [...late, ...due, ...soon, ...mine].slice(0, 4).map((t) => `${t.number ? `#${t.number} ` : ""}${t.title.slice(0, 60)}`);
+  return {
+    html: out.join("\n"),
+    push: { title: `🔔 ${dm(today)}${counts ? ` · ${counts}` : ` · ${mine.length} iş`}`, body: top.join("\n"), url: "/tasks", tag: `myl-${today}` },
+  };
 }
 
-async function send(chatId: number, text: string) {
+async function sendTelegram(chatId: number, text: string) {
   const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -75,53 +91,100 @@ async function send(chatId: number, text: string) {
   if (!res.ok) throw new Error(`telegram ${res.status}: ${(await res.text()).slice(0, 200)}`);
 }
 
+// One device; a subscription the browser dropped is deleted. True when the push service took it.
+async function sendDevice(sub: Sub, digest: Digest) {
+  if (!PUSH) return false;
+  const r = await sendPush(sub, digest.push, PUSH);
+  if (r.gone) await db.from("push_subscriptions").delete().eq("id", sub.id);
+  else if (!r.ok) console.error("notify push:", r.status, r.detail);
+  return r.ok;
+}
+
+function localNowSafe(timeZone: string) {
+  try {
+    return localNow(timeZone || "UTC");
+  } catch {
+    return localNow("UTC");
+  }
+}
+
+const LINK_COLS = "user_id, chat_id, time_zone, notified_on";
+const SUB_COLS = "id, user_id, endpoint, p256dh, auth, time_zone, notified_on";
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
-  const body = await req.json().catch(() => ({})) as { test?: boolean };
+  const body = await req.json().catch(() => ({})) as { test?: boolean; only?: "push" | "telegram" };
 
-  // Test: the signed-in user's own message, now.
+  // Test: the signed-in user's own message, now, to every channel they have (or only one).
   if (body.test) {
     const bearer = req.headers.get("Authorization")?.match(/^Bearer\s+(\S+)$/)?.[1];
     const user = bearer ? (await db.auth.getUser(bearer)).data.user : null;
     if (!user) return json({ error: "sign in" }, 401);
-    const { data: link } = await db.from("telegram_links").select("user_id, chat_id, time_zone, notified_on").eq("user_id", user.id).maybeSingle();
-    if (!link) return json({ error: "Telegram is not linked" }, 404);
-    const text = await messageFor(link as Link, localNow((link as Link).time_zone || "UTC").day);
-    if (text) await send((link as Link).chat_id, text);
-    return json({ sent: text ? 1 : 0 });
+    const { data: link } = body.only === "push" ? { data: null } : await db.from("telegram_links").select(LINK_COLS).eq("user_id", user.id).maybeSingle();
+    const { data: subs } = body.only === "telegram" ? { data: [] } : await db.from("push_subscriptions").select(SUB_COLS).eq("user_id", user.id);
+    if (!link && !subs?.length) return json({ error: "no channel: link Telegram or turn Notifications on" }, 404);
+    const zone = (link as Link | null)?.time_zone || (subs as Sub[])[0]?.time_zone || "UTC";
+    const digest = await digestFor(user.id, localNowSafe(zone).day) ?? {
+      html: "🔔 Bildirişlər işləyir. Bu gün üçün iş yoxdur.",
+      push: { title: "🔔 Bildirişlər işləyir", body: "Bu gün üçün iş yoxdur.", url: "/tasks", tag: "myl-test" },
+    };
+    let telegram = 0, push = 0;
+    if (link) {
+      await sendTelegram((link as Link).chat_id, digest.html);
+      telegram = 1;
+    }
+    for (const sub of (subs ?? []) as Sub[]) if (await sendDevice(sub, digest)) push++;
+    return json({ sent: telegram + push, telegram, push });
   }
 
-  // Scheduled: every linked user whose local day has passed 09:00 and who got nothing today.
-  const { data: links, error } = await db.from("telegram_links").select("user_id, chat_id, time_zone, notified_on");
-  if (error) return json({ error: error.message }, 500);
+  // Scheduled: every channel row whose local day has passed 09:00 and that got nothing today.
+  const [{ data: links, error }, { data: subs, error: subError }] = await Promise.all([
+    db.from("telegram_links").select(LINK_COLS),
+    db.from("push_subscriptions").select(SUB_COLS),
+  ]);
+  if (error || subError) return json({ error: (error ?? subError)!.message }, 500);
+  const digests = new Map<string, Promise<Digest | null>>(); // one build per user and day
+  const digest = (userId: string, day: string) => {
+    const key = `${userId}:${day}`;
+    if (!digests.has(key)) digests.set(key, digestFor(userId, day));
+    return digests.get(key)!;
+  };
+  // Claim the day on the row first, so two calls at once cannot both send.
+  const claim = async (table: string, key: string, value: string | number, day: string) => {
+    const { data } = await db.from(table).update({ notified_on: day }).eq(key, value)
+      .or(`notified_on.is.null,notified_on.lt.${day}`).select(key);
+    return !!data?.length;
+  };
   let sent = 0, skipped = 0;
   for (const link of (links ?? []) as Link[]) {
-    let now;
-    try {
-      now = localNow(link.time_zone || "UTC");
-    } catch {
-      now = localNow("UTC");
-    }
-    if (now.hour < SEND_FROM_HOUR || (link.notified_on && link.notified_on >= now.day)) {
-      skipped++;
-      continue;
-    }
-    // Claim the day first, so two calls at once cannot both send.
-    const { data: claimed } = await db.from("telegram_links").update({ notified_on: now.day }).eq("user_id", link.user_id)
-      .or(`notified_on.is.null,notified_on.lt.${now.day}`).select("user_id");
-    if (!claimed?.length) {
+    const now = localNowSafe(link.time_zone);
+    if (now.hour < SEND_FROM_HOUR || (link.notified_on && link.notified_on >= now.day) || !(await claim("telegram_links", "user_id", link.user_id, now.day))) {
       skipped++;
       continue;
     }
     try {
-      const text = await messageFor(link, now.day);
-      if (text) {
-        await send(link.chat_id, text);
+      const d = await digest(link.user_id, now.day);
+      if (d) {
+        await sendTelegram(link.chat_id, d.html);
         sent++;
       } else skipped++;
     } catch (e) {
-      console.error("notify:", link.user_id, (e as Error).message);
+      console.error("notify telegram:", link.user_id, (e as Error).message);
+    }
+  }
+  for (const sub of (subs ?? []) as Sub[]) {
+    const now = localNowSafe(sub.time_zone);
+    if (!PUSH || now.hour < SEND_FROM_HOUR || (sub.notified_on && sub.notified_on >= now.day) || !(await claim("push_subscriptions", "id", sub.id, now.day))) {
+      skipped++;
+      continue;
+    }
+    try {
+      const d = await digest(sub.user_id, now.day);
+      if (d && await sendDevice(sub, d)) sent++;
+      else skipped++;
+    } catch (e) {
+      console.error("notify push:", sub.user_id, (e as Error).message);
     }
   }
   return json({ sent, skipped });

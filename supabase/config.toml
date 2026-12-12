@@ -27,3 +27,6 @@ verify_jwt = false
 
 [functions.notify]
 verify_jwt = false
+
+[functions.gmail]
+verify_jwt = false

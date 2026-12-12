@@ -148,6 +148,8 @@ export type Database = {
         Row: {
           calendar_id: string
           connected_at: string
+          gmail_checked_at: string | null
+          gmail_history_id: string | null
           google_email: string | null
           last_calendar_sync_at: string | null
           last_error: string | null
@@ -158,6 +160,8 @@ export type Database = {
         Insert: {
           calendar_id?: string
           connected_at?: string
+          gmail_checked_at?: string | null
+          gmail_history_id?: string | null
           google_email?: string | null
           last_calendar_sync_at?: string | null
           last_error?: string | null
@@ -168,6 +172,8 @@ export type Database = {
         Update: {
           calendar_id?: string
           connected_at?: string
+          gmail_checked_at?: string | null
+          gmail_history_id?: string | null
           google_email?: string | null
           last_calendar_sync_at?: string | null
           last_error?: string | null
@@ -1103,6 +1109,42 @@ export type Database = {
           },
         ]
       }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          endpoint: string
+          id: string
+          label: string | null
+          notified_on: string | null
+          p256dh: string
+          time_zone: string
+          user_id: string
+        }
+        Insert: {
+          auth: string
+          created_at?: string
+          endpoint: string
+          id?: string
+          label?: string | null
+          notified_on?: string | null
+          p256dh: string
+          time_zone?: string
+          user_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          endpoint?: string
+          id?: string
+          label?: string | null
+          notified_on?: string | null
+          p256dh?: string
+          time_zone?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       telegram_link_codes: {
         Row: {
           code_hash: string
@@ -1426,6 +1468,16 @@ export type Database = {
         Returns: string
       }
       create_telegram_link_code: { Args: never; Returns: string }
+      save_push_subscription: {
+        Args: {
+          p_auth: string
+          p_endpoint: string
+          p_label: string
+          p_p256dh: string
+          p_time_zone: string
+        }
+        Returns: string
+      }
       idea_candidates: {
         Args: { p_user: string }
         Returns: {

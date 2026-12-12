@@ -35,8 +35,9 @@ export const googleAction = {
 };
 
 // Sends the browser to Google's consent screen; Google returns to Settings with ?google=connected or ?google=error.
-export async function connectGoogle() {
-  const { url } = await callFunction<{ url: string }>("google-oauth", { return_to: `${window.location.origin}/settings` });
+// gmail: also ask for read access to Gmail (starred / "MYL" mails → Inbox, #208).
+export async function connectGoogle(gmail = false) {
+  const { url } = await callFunction<{ url: string }>("google-oauth", { return_to: `${window.location.origin}/settings`, gmail });
   window.location.href = url;
 }
 

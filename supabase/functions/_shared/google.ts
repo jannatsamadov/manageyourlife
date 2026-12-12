@@ -15,6 +15,9 @@ export const SCOPES = [
   "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/tasks",
 ];
+// Asked only when the user presses "Gmail" (#208): a restricted scope, so Google shows its "unverified app" page until
+// the app passes Google's verification.
+export const GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly";
 // Where the app may send the user back after Google (open redirects are refused).
 export const APP_ORIGINS = ["https://manageyourlife.netlify.app", "http://localhost:8080"];
 

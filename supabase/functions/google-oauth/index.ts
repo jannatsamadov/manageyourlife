@@ -1,8 +1,8 @@
-// Google sign-in for Calendar + Tasks (P-17): authorization-code flow with PKCE, done on the server.
-// POST (signed-in app user) → { url } of Google's consent screen.
+// Google sign-in for Calendar + Tasks (P-17), and Gmail on request (#208): authorization-code flow with PKCE, on the server.
+// POST (signed-in app user; {"gmail": true} also asks for read access to Gmail) → { url } of Google's consent screen.
 // GET  (Google redirects here with ?code&state) → tokens stored encrypted → back to the app's Settings.
 import {
-  APP_ORIGINS, CLIENT_ID, REDIRECT_URI, SCOPES, cors, db, encrypt, hex, json, randomToken, sha256, tokenRequest, userFrom,
+  APP_ORIGINS, CLIENT_ID, GMAIL_SCOPE, REDIRECT_URI, SCOPES, cors, db, encrypt, hex, json, randomToken, sha256, tokenRequest, userFrom,
 } from "../_shared/google.ts";
 
 const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -10,7 +10,7 @@ const b64url = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes)).replac
 async function start(req: Request) {
   const user = await userFrom(req);
   if (!user) return json({ error: "Unauthorized" }, 401);
-  const { return_to } = await req.json().catch(() => ({}));
+  const { return_to, gmail } = await req.json().catch(() => ({}));
   let back: URL;
   try {
     back = new URL(return_to);
@@ -36,7 +36,7 @@ async function start(req: Request) {
     client_id: CLIENT_ID,
     redirect_uri: REDIRECT_URI,
     response_type: "code",
-    scope: SCOPES.join(" "),
+    scope: [...SCOPES, ...(gmail === true ? [GMAIL_SCOPE] : [])].join(" "),
     access_type: "offline",
     prompt: "consent",
     include_granted_scopes: "true",
