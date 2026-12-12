@@ -17,8 +17,11 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-const MODEL = "gemini-flash-latest", FALLBACK = "gemini-flash-lite-latest";
+// Sorting is easy: the light model answers in ~1 s (flash-latest took 30–40 s on 2026-12-12); flash only when it is busy.
+const MODEL = "gemini-flash-lite-latest", FALLBACK = "gemini-flash-latest";
 const AI_KINDS = ["job", "resource", "idea", "todo", "question"];
+
+declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void } | undefined;
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
@@ -121,8 +124,13 @@ Deno.serve(async (req) => {
       bad.push(i);
     }
   }
-  const sorted = fresh.length ? await sortWithAI(home, user.id, fresh).catch((e) => (console.error("sort:", e.message), 0)) : 0;
-  return json({ added, skipped, bad, sorted });
+  // The answer goes back at once; the AI sorts in the background (the Inbox shows the Kind a moment later).
+  if (fresh.length) {
+    const sorting = sortWithAI(home, user.id, fresh).catch((e) => console.error("sort:", (e as Error).message));
+    if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(sorting);
+    else await sorting;
+  }
+  return json({ added, skipped, bad, sorting: fresh.length });
 });
 
 type Fresh = { id: string; source: string; author: string; title: string; text: string };
@@ -144,7 +152,7 @@ async function sortWithAI(workspaceId: string, userId: string, items: Fresh[]): 
   const call = (model: string) => fetch(GEMINI_URL, {
     method: "POST",
     headers: { Authorization: `Bearer ${Deno.env.get("GEMINI_API_KEY")}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], temperature: 0 }),
+    body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], temperature: 0, ...(model === FALLBACK ? { reasoning_effort: "low" } : {}) }),
   });
   let res = await call(MODEL);
   if (res.status === 503 || res.status === 429) res = await call(FALLBACK);
