@@ -9,7 +9,11 @@
   const lines = (el) => (el?.innerText || el?.textContent || "").split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
   const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); };
   // LinkedIn / Facebook lines that say nothing about the post.
-  const NOISE = /^(\d+\s*(s|m|h|d|w|mo|yr|y|min|hr|hrs|day|days|week|weeks)\b.*|•.*|follow|following|connect|message|like|comment|repost|send|share|save|saved|unsave|more|see more|…more|\.\.\.more|visible to.*|promoted|edited|\d+(st|nd|rd|th)\+?|1st|2nd|3rd\+?|view .*profile.*|reactions?|\d+ (comments?|reposts?|likes?)|status is (online|offline|reachable))$/i;
+  const NOISE = /^(\d+\s*(s|m|h|d|w|mo|yr|y|min|hr|hrs|day|days|week|weeks)\b.*|•.*|follow|following|connect|message|like|comment|repost|send|share|save|saved|unsave|more|see more|…more|\.\.\.more|visible to.*|promoted|edited|\d+(st|nd|rd|th)\+?|1st|2nd|3rd\+?|view .*profile.*|reactions?|\d+ (comments?|reposts?|likes?)|status is (online|offline|reachable)|…\s*see more|view company: .*|[\d.,]+[km]? followers)$/i;
+  // The outside links in a card (lnkd.in short links too; the server resolves them), not profiles or the post itself.
+  const SKIP = /^https:\/\/([\w-]+\.)?linkedin\.com\/(in|company|school|showcase|feed|posts|search|hashtag|my-items|mynetwork|notifications|messaging)\b/;
+  const outLinks = (card) => [...new Set([...card.querySelectorAll("a[href]")].map((a) => a.href)
+    .filter((h) => /^https?:\/\//.test(h) && !SKIP.test(h)))].slice(0, 10);
 
   // The card around a link: the nearest list item, else the nearest box with some text.
   function cardOf(a, linkSel) {
@@ -39,7 +43,7 @@
       const card = cardOf(a, sel);
       const author = lines(card.querySelector('a[href*="/in/"], a[href*="/company/"]'))[0] || "";
       const { title, text } = postText(card, author);
-      out.set(urn, { source: "linkedin", id: urn, url: `https://www.linkedin.com/feed/update/${urn}/`, author, title, text });
+      out.set(urn, { source: "linkedin", id: urn, url: `https://www.linkedin.com/feed/update/${urn}/`, author, title, text, links: outLinks(card) });
     }
     return [...out.values()];
   }

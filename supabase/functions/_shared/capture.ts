@@ -19,6 +19,34 @@ export async function ensureKindField(db: SupabaseClient, workspaceId: string) {
   if (error) console.error("kind field:", error.message);
 }
 
+// Where a capture came from = the custom field "Source" (props.source), a column of the Inbox (owner, 2026-12-13:
+// "LinkedIn saved, Instagram saved, Facebook saved … hər şey öz yerində"). Same options as the migration 20261213110000.
+export const SOURCE_OPTIONS = [
+  { id: "linkedin", name: "LinkedIn saved", color: "blue" },
+  { id: "linkedin_job", name: "LinkedIn job", color: "blue" },
+  { id: "linkedin_message", name: "LinkedIn message", color: "blue" },
+  { id: "instagram", name: "Instagram saved", color: "pink" },
+  { id: "facebook", name: "Facebook saved", color: "blue" },
+  { id: "gmail", name: "Gmail", color: "red" },
+  { id: "telegram", name: "Telegram", color: "green" },
+  { id: "web", name: "Web", color: "gray" },
+  { id: "mcp", name: "AI chat", color: "purple" },
+];
+
+async function ensureSourceField(db: SupabaseClient, workspaceId: string, source: string) {
+  const { data: field } = await db.from("fields").select("id, options").eq("workspace_id", workspaceId).eq("key", "source").maybeSingle();
+  const option = SOURCE_OPTIONS.find((o) => o.id === source);
+  if (!field) {
+    const { error } = await db.from("fields").upsert(
+      { workspace_id: workspaceId, key: "source", name: "Source", kind: "select", options: SOURCE_OPTIONS, item_types: ["capture"], position: 2 },
+      { onConflict: "workspace_id,key", ignoreDuplicates: true },
+    );
+    if (error) console.error("source field:", error.message);
+  } else if (option && !(field.options as { id: string }[]).some((o) => o.id === source)) {
+    await db.from("fields").update({ options: [...(field.options as unknown[]), option] }).eq("id", field.id);
+  }
+}
+
 export type CaptureSource = { source: string; external_id: string; url?: string | null; meta?: Record<string, unknown> };
 
 // The item a source already made (a retried Telegram update, an edited message).
@@ -38,7 +66,8 @@ export async function addCapture(
   const parts = captureParts(o.text, o.more, o.fallbackTitle);
   const { data: item, error } = await db.from("items").insert({
     workspace_id: o.workspaceId, type: "capture", status: "todo", created_by: o.userId,
-    title: parts.title, body: parts.body, url: parts.url, props: o.kind ? { kind: o.kind } : {},
+    title: parts.title, body: parts.body, url: parts.url,
+    props: { ...(o.kind ? { kind: o.kind } : {}), source: o.source.source },
   }).select("id, title").single();
   if (error) throw error;
   const { error: srcError } = await db.from("item_sources").insert({
@@ -51,5 +80,6 @@ export async function addCapture(
     throw srcError;
   }
   if (o.kind) await ensureKindField(db, o.workspaceId);
+  await ensureSourceField(db, o.workspaceId, o.source.source);
   return item;
 }
