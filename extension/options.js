@@ -1,8 +1,9 @@
-// Settings (#207): the az / en profile, files (CV, letters), the AI token, what was learned. All in this browser only.
+// Settings (#207, #208): the MYL sign-in, the az / en profile, files (CV, letters), what was learned, Inbox options.
+// The profile and files stay in this browser only.
 import { KEYS } from "./keys.js";
 
 const $ = (s) => document.querySelector(s);
-let store = await chrome.storage.local.get({ profiles: { az: {}, en: {} }, files: [], token: "", mem: {} });
+let store = await chrome.storage.local.get({ profiles: { az: {}, en: {} }, files: [], mem: {} });
 let timer;
 
 function saved() {
@@ -78,12 +79,25 @@ $("#addfile").onchange = async (e) => {
   saved();
 };
 
-$("#token").value = store.token;
-$("#token").onchange = async () => {
-  store.token = $("#token").value.trim();
-  await chrome.storage.local.set({ token: store.token });
-  saved();
+// The sign-in lives in the background (bg.js), the only place that refreshes it.
+async function showAccount() {
+  const me = await chrome.runtime.sendMessage({ type: "me" });
+  $("#signedin").hidden = !me?.email;
+  $("#signedout").hidden = !!me?.email;
+  $("#who").textContent = me?.email ? `✓ ${me.email}` : "";
+}
+$("#signin").onclick = async () => {
+  $("#autherr").textContent = "";
+  $("#signin").disabled = true;
+  const r = await chrome.runtime.sendMessage({ type: "signin", email: $("#email").value, password: $("#password").value });
+  $("#signin").disabled = false;
+  $("#password").value = "";
+  if (r?.error) $("#autherr").textContent = r.error;
+  showAccount();
 };
+$("#password").onkeydown = (e) => { if (e.key === "Enter") $("#signin").click(); };
+$("#signout").onclick = async () => { await chrome.runtime.sendMessage({ type: "signout" }); showAccount(); };
+showAccount();
 
 const { autoCapture, savedAll } = await chrome.storage.local.get({ autoCapture: true, savedAll: true });
 $("#auto").checked = autoCapture;
@@ -119,8 +133,7 @@ $("#file").onchange = async (e) => {
 };
 
 $("#export").onclick = () => {
-  const { token, ...rest } = store; // the token stays out of backups
-  const url = URL.createObjectURL(new Blob([JSON.stringify(rest, null, 2)], { type: "application/json" }));
+  const url = URL.createObjectURL(new Blob([JSON.stringify(store, null, 2)], { type: "application/json" }));
   Object.assign(document.createElement("a"), { href: url, download: `myl-forms-${new Date().toISOString().slice(0, 10)}.json` }).click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 };

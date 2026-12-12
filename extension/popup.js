@@ -7,14 +7,15 @@ const FORMS_FN = "https://svvnimydbddqxbttofdz.supabase.co/functions/v1/forms";
 const SRC = { rule: ["qayda", "Qayda ilə tanındı (0 token)"], me: ["siz", "Əvvəl özünüz seçmişdiniz"], ai: ["AI", "AI tanıdı; cavab yadda saxlanıb, bu ad bir də AI-yə getməyəcək"], file: ["fayl", "Fayl xanası"] };
 
 const $ = (s) => document.querySelector(s);
-let tab, page, store, lang, rows = [];
+let tab, page, store, lang, rows = [], signedIn = false;
 
 const status = (t, title = "") => { $("#status").textContent = t; $("#status").title = title; };
 const saveMem = () => chrome.storage.local.set({ mem: store.mem });
 
 async function start() {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  store = await chrome.storage.local.get({ profiles: { az: {}, en: {} }, mem: {}, token: "", files: [] });
+  store = await chrome.storage.local.get({ profiles: { az: {}, en: {} }, mem: {}, files: [] });
+  signedIn = !!(await chrome.runtime.sendMessage({ type: "me" }))?.email;
   try {
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["page.js"] });
     [{ result: page }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => window.__mylForms.read() });
@@ -35,7 +36,7 @@ async function start() {
   if (!Object.keys(store.profiles.az || {}).length && !Object.keys(store.profiles.en || {}).length) status("Profil boşdur — ⚙");
   const unknown = rows.filter((r) => r.f.kind !== "file" && !r.key && !(norm(r.f.label) in store.mem) && norm(r.f.label));
   $("#ai").hidden = !unknown.length;
-  if (unknown.length && store.token) ask(unknown);
+  if (unknown.length && signedIn) ask(unknown);
 }
 
 function decide(f) {
@@ -134,14 +135,15 @@ function summary() {
 }
 
 async function ask(list) {
-  if (!store.token) { chrome.runtime.openOptionsPage(); return; }
+  const { token } = await chrome.runtime.sendMessage({ type: "token" });
+  if (!token) { chrome.runtime.openOptionsPage(); return; }
   $("#ai").disabled = true;
   status("AI…");
   const labels = [...new Map(list.map((r) => [norm(r.f.label), r])).values()].slice(0, 60);
   try {
     const res = await fetch(FORMS_FN, {
       method: "POST",
-      headers: { Authorization: `Bearer ${store.token}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         fields: labels.map((r) => ({ label: r.f.label, type: r.f.type, options: (r.f.options || []).slice(0, 8) })),
         keys: KEYS.map((k) => ({ k: k.k, about: k.en })),

@@ -3,7 +3,7 @@
 A browser extension (Edge, Chrome and other Chromium browsers) that fills the open form from your profile after you check it, and sends what you save on LinkedIn, Instagram and Facebook to your MYL Inbox.
 
 - **Install:** `edge://extensions` → Developer mode → Load unpacked → this folder. After an update: the ↻ button on its card.
-- **Token:** ⚙ → a `myl_` token from the app (Settings → MCP, Read + write).
+- **Sign in:** ⚙ → Hesab → the same e-mail and password as the app. The extension keeps its own sign-in and renews it; "Çıx" ends it.
 
 ## Forms (Alt+Shift+F)
 - **Profile:** ⚙ → fill in or import a JSON file (`{"profiles": {"az": {…}, "en": {…}}}`). It stays in this browser.

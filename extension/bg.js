@@ -1,7 +1,58 @@
-// Background (#208): sends what the pages collect to the MYL Inbox, and the "→ MYL" menu on any page, link or
-// selected text. Each item goes once: sent ids are remembered here, and the server skips a resend too.
-const CAPTURE_FN = "https://svvnimydbddqxbttofdz.supabase.co/functions/v1/capture";
+// Background (#208): the MYL sign-in (the same e-mail + password as the app; this extension's own session, refreshed
+// here only), sending what the pages collect to the MYL Inbox, and the "→ MYL" menu on any page, link or selected
+// text. Each item goes once: sent ids are remembered here, and the server skips a resend too.
+const SUPABASE = "https://svvnimydbddqxbttofdz.supabase.co";
+const PUBLISHABLE_KEY = "sb_publishable_I3iHd2nIAqL1zw6wiVJgFA_95iSQ5qb"; // public by design (the app's own pages carry it)
+const CAPTURE_FN = `${SUPABASE}/functions/v1/capture`;
 const MAX_SENT = 5000;
+
+// ---- sign-in ----
+async function authCall(grant, body) {
+  let res;
+  try {
+    res = await fetch(`${SUPABASE}/auth/v1/token?grant_type=${grant}`, {
+      method: "POST",
+      headers: { apikey: PUBLISHABLE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw Object.assign(new Error("Bağlantı yoxdur"), { status: 0 });
+  }
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || !out.access_token) {
+    const wrong = res.status === 400 && grant === "password";
+    throw Object.assign(new Error(wrong ? "E-poçt və ya şifrə səhvdir" : out.error_description || out.msg || `Giriş ${res.status}`), { status: res.status });
+  }
+  const session = {
+    access_token: out.access_token, refresh_token: out.refresh_token, email: out.user?.email || "",
+    expires_at: out.expires_at || Math.floor(Date.now() / 1000) + (out.expires_in || 3600),
+  };
+  await chrome.storage.local.set({ session });
+  return session;
+}
+
+let refreshing = null;
+// A valid access token (refreshed a minute before it runs out); null when signed out.
+async function accessToken() {
+  const { session } = await chrome.storage.local.get({ session: null });
+  if (!session) return null;
+  if (session.expires_at - 60 > Date.now() / 1000) return session.access_token;
+  refreshing ??= authCall("refresh_token", { refresh_token: session.refresh_token })
+    .catch(async (e) => {
+      if (e.status >= 400 && e.status < 500) await chrome.storage.local.remove("session"); // the sign-in ended
+      return null;
+    })
+    .finally(() => { refreshing = null; });
+  return (await refreshing)?.access_token ?? null;
+}
+
+async function signOut() {
+  const { session } = await chrome.storage.local.get({ session: null });
+  if (session) {
+    await fetch(`${SUPABASE}/auth/v1/logout`, { method: "POST", headers: { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${session.access_token}` } }).catch(() => {});
+  }
+  await chrome.storage.local.remove("session");
+}
 
 const sourceOf = (url) => {
   const h = (() => { try { return new URL(url).hostname; } catch { return ""; } })();
@@ -24,10 +75,11 @@ const cleanUrl = (url) => {
 };
 
 async function send(items) {
-  const { token, sent = {} } = await chrome.storage.local.get({ token: "", sent: {} });
+  const { sent = {} } = await chrome.storage.local.get({ sent: {} });
   const fresh = items.filter((x) => !sent[`${x.source}:${x.id}`]);
   if (!fresh.length) return { added: 0, skipped: items.length };
-  if (!token) return { error: "token" };
+  const token = await accessToken();
+  if (!token) return { error: "login" };
   let added = 0, skipped = items.length - fresh.length;
   for (let i = 0; i < fresh.length; i += 50) {
     const batch = fresh.slice(i, i + 50);
@@ -42,7 +94,7 @@ async function send(items) {
     } catch (e) {
       return { error: String(e.message || e), added, skipped };
     }
-    if (!res.ok) return { error: res.status === 401 || res.status === 403 ? "token" : out?.error || String(res.status), added, skipped };
+    if (!res.ok) return { error: res.status === 401 || res.status === 403 ? "login" : out?.error || String(res.status), added, skipped };
     const bad = new Set(out.bad || []);
     batch.forEach((x, j) => { if (!bad.has(j)) sent[`${x.source}:${x.id}`] = Date.now(); });
     added += out.added || 0;
@@ -58,7 +110,7 @@ async function badge(tabId, r) {
   const text = r.error ? "!" : r.added ? `+${r.added}` : "✓";
   await chrome.action.setBadgeBackgroundColor({ color: r.error ? "#c62828" : "#2e7d32", tabId });
   await chrome.action.setBadgeText({ text, tabId });
-  await chrome.action.setTitle({ title: r.error === "token" ? "MYL: token ⚙" : r.error ? `MYL: ${r.error}` : "MYL ✓", tabId });
+  await chrome.action.setTitle({ title: r.error === "login" ? "MYL: daxil olun ⚙" : r.error ? `MYL: ${r.error}` : "MYL ✓", tabId });
   setTimeout(() => chrome.action.setBadgeText({ text: "", tabId }).catch(() => {}), 4000);
 }
 
@@ -81,7 +133,7 @@ async function captureFrom(info, tab) {
     text: selection,
   };
   const r = await send([item]);
-  if (r.error === "token") chrome.runtime.openOptionsPage();
+  if (r.error === "login") chrome.runtime.openOptionsPage();
   if (tab?.id) badge(tab.id, r);
 }
 
@@ -97,12 +149,25 @@ chrome.commands.onCommand.addListener(async (cmd, tab) => {
   captureFrom({ selectionText }, tab);
 });
 
+// Messages from the pages (capture), the popup (token) and the settings (signin / signout / me).
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg?.type !== "capture" || !Array.isArray(msg.items)) return false;
-  send(msg.items).then((r) => {
-    if (sender.tab?.id && (r.added || r.error)) badge(sender.tab.id, r);
-    reply(r);
-  });
+  const run = {
+    capture: async () => {
+      const r = await send(Array.isArray(msg.items) ? msg.items : []);
+      if (sender.tab?.id && (r.added || r.error)) badge(sender.tab.id, r);
+      return r;
+    },
+    token: async () => ({ token: await accessToken() }),
+    signin: () => authCall("password", { email: String(msg.email || "").trim(), password: String(msg.password || "") })
+      .then((s) => ({ email: s.email }), (e) => ({ error: e.message })),
+    signout: async () => (await signOut(), {}),
+    me: async () => {
+      const { session } = await chrome.storage.local.get({ session: null });
+      return session ? { email: session.email } : {};
+    },
+  }[msg?.type];
+  if (!run) return false;
+  run().then(reply, (e) => reply({ error: String(e.message || e) }));
   return true;
 });
 

@@ -164,7 +164,7 @@
   }
 
   function report(r) {
-    if (r.error === "token") toast("MYL: token ⚙", "Extension ⚙ → token (read + write)");
+    if (r.error === "login") toast("MYL: daxil olun ⚙", "Extension ⚙ → MYL e-poçtu və şifrəsi");
     else if (r.error) toast(`MYL: ${r.error} !`);
     else if (r.added) toast(`→ MYL +${r.added}`, "Inbox-a əlavə olundu");
   }

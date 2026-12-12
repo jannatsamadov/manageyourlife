@@ -2,11 +2,23 @@
 <html lang="az">
 <head>
   <meta charset="utf-8" />
-  <title>ManageYourLife Forms</title>
+  <title>ManageYourLife</title>
   <link rel="stylesheet" href="ui.css" />
 </head>
 <body class="options">
-  <h1>ManageYourLife Forms</h1>
+  <h1>ManageYourLife</h1>
+
+  <h2 title="Tətbiqə girdiyiniz MYL e-poçtu və şifrəsi. AI tanımadığı xanalar və Inbox-a göndərmək üçün lazımdır.">Hesab</h2>
+  <div class="bar" id="signedout">
+    <input id="email" type="email" placeholder="E-poçt" autocomplete="username" size="28" />
+    <input id="password" type="password" placeholder="Şifrə" autocomplete="current-password" size="18" />
+    <button id="signin" class="primary">Daxil ol</button>
+    <span id="autherr" class="muted"></span>
+  </div>
+  <div class="bar" id="signedin" hidden>
+    <span id="who"></span>
+    <button id="signout">Çıx</button>
+  </div>
   <div class="bar">
     <button id="import" title="JSON faylından profil yüklə (məs. D:\apps\Secrets\manageyourlife\form-profiles.json)">Yüklə</button>
     <button id="export" title="Profil, fayllar və öyrənilmiş xanalar bir JSON faylına">Ehtiyat nüsxə</button>
@@ -21,9 +33,8 @@
   <div class="bar"><input id="addfile" type="file" accept=".pdf,.doc,.docx" multiple /></div>
   <table id="files"><tbody></tbody></table>
 
-  <h2 title="AI tanımadığı xanalar üçün və Inbox-a göndərmək üçün. Tətbiqdə Settings → MCP → token yaradın (Read + write).">Token</h2>
+  <h2 title="AI-nin tanıdığı xana adları yadda saxlanır, bir də AI-yə getmir">AI</h2>
   <div class="bar">
-    <input id="token" type="password" placeholder="myl_…" size="40" autocomplete="off" />
     <span id="memcount" class="muted"></span>
     <button id="forget" title="Öyrənilmiş xana adlarını sil">Unut</button>
   </div>
