@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "ManageYourLife Forms",
+  "version": "0.1.0",
+  "description": "Fills the open form from your profile after you check it. Values stay in this browser; only field names go to the AI.",
+  "action": { "default_popup": "popup.html", "default_title": "Fill this form (Alt+Shift+F)" },
+  "options_page": "options.html",
+  "permissions": ["activeTab", "scripting", "storage", "unlimitedStorage"],
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+Shift+F" } } }
+}

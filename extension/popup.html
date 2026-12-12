@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8" />
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="popup">
+  <header>
+    <div class="seg" id="lang" title="Profil: Azərbaycan dilində və ya İngilis dilində dəyərlər">
+      <button data-lang="az">AZ</button><button data-lang="en">EN</button>
+    </div>
+    <span id="status" class="muted"></span>
+    <button id="ai" class="ghost" hidden title="Tanınmayan xanaları AI-yə göndər: yalnız xananın adı gedir, dəyərləriniz getmir">AI</button>
+    <button id="settings" class="ghost" title="Profil, fayllar, AI açarı">⚙</button>
+    <button id="fill" class="primary" title="Seçilmiş xanaları doldur. Formu göndərmir.">Doldur</button>
+  </header>
+  <main id="rows"></main>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

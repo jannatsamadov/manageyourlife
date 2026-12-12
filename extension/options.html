@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8" />
+  <title>ManageYourLife Forms</title>
+  <link rel="stylesheet" href="ui.css" />
+</head>
+<body class="options">
+  <h1>ManageYourLife Forms</h1>
+  <div class="bar">
+    <button id="import" title="JSON faylından profil yüklə (məs. D:\apps\Secrets\manageyourlife\form-profiles.json)">Yüklə</button>
+    <button id="export" title="Profil, fayllar və öyrənilmiş xanalar bir JSON faylına">Ehtiyat nüsxə</button>
+    <span id="saved" class="saved"></span>
+    <input id="file" type="file" accept=".json,application/json" hidden />
+  </div>
+
+  <h2 title="🔒 olanlar heç yerə getmir: nə serverə, nə AI-yə. Ümumiyyətlə, AI dəyərlərinizi görmür — yalnız xananın adını.">Profil</h2>
+  <table id="profile"><thead><tr><th></th><th>AZ</th><th>EN</th></tr></thead><tbody></tbody></table>
+
+  <h2 title="CV, məktub və s. Formda fayl xanası olanda seçilir. Adında AZ / EN olsa, səhifənin dilinə uyğun olanı götürür.">Fayllar</h2>
+  <div class="bar"><input id="addfile" type="file" accept=".pdf,.doc,.docx" multiple /></div>
+  <table id="files"><tbody></tbody></table>
+
+  <h2 title="Qayda ilə tanınmayan xanalar üçün. Tətbiqdə Ayarlar → API & MCP → token yaradın (read).">AI</h2>
+  <div class="bar">
+    <input id="token" type="password" placeholder="myl_…" size="40" autocomplete="off" />
+    <span id="memcount" class="muted"></span>
+    <button id="forget" title="Öyrənilmiş xana adlarını sil">Unut</button>
+  </div>
+  <script type="module" src="options.js"></script>
+</body>
+</html>
