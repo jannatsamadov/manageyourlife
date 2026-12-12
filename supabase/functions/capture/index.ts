@@ -139,7 +139,7 @@ Deno.serve(async (req) => {
 async function resort(userId: string, ids: string[]) {
   if (!ids.length) return { resorted: 0 };
   const { home, workspaces } = await scopeOf(db, userId);
-  const { data: rows, error } = await db.from("items").select("id, title, body, workspace_id, item_sources(source, url, meta)")
+  const { data: rows, error } = await db.from("items").select("id, title, body, url, workspace_id, item_sources(source, url, meta)")
     .in("id", ids).in("workspace_id", workspaces).eq("type", "capture").is("deleted_at", null);
   if (error) throw error;
   const items: Fresh[] = (rows ?? []).map((r) => {
@@ -147,6 +147,8 @@ async function resort(userId: string, ids: string[]) {
     return {
       id: r.id, source: SOURCES[src?.source ?? ""]?.name ?? "Inbox", author: String(src?.meta?.author ?? ""),
       title: r.title, text: clean(src?.source ?? "", r.body ?? ""), sourceUrl: src?.url ?? null,
+      // The link the item opens now (a short link left from an earlier run gets resolved too).
+      links: r.url && r.url !== src?.url ? [r.url.replace(/[.,;:!?…]+$/, "")] : [],
     };
   });
   return { resorted: await sortWithAI(db, home, userId, items, true) };

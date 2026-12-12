@@ -30,7 +30,8 @@
 
   function postText(card, author) {
     const ls = lines(card).filter((l) => !NOISE.test(l) && l !== author);
-    const title = ls.find((l) => l.length >= 25) || ls[0] || "";
+    // The author's headline ("Senior Engineer | AI | IBM") is not the post's title.
+    const title = ls.find((l) => l.length >= 25 && !/ \| /.test(l)) || ls.find((l) => !/ \| /.test(l)) || ls[0] || "";
     return { title: title.slice(0, 200), text: ls.join("\n").slice(0, 4000) };
   }
 

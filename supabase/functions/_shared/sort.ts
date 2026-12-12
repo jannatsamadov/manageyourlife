@@ -32,6 +32,9 @@ export const SAVE_KINDS: Record<string, { name: string; color: string }> = {
 export type Fresh = { id: string; source: string; author: string; title: string; text: string; sourceUrl?: string | null; links?: string[] };
 
 type Answer = Record<string, unknown>;
+// A LinkedIn author / company line taken as the title by older extension versions; never shown to the AI as a title
+// (the light model copied it even when told not to).
+const HEADLINE = / \| |^View company:|^Şirkət:|^[^,]{2,40}, [^,]+ \| /i;
 const clip = (v: unknown, n: number) => (typeof v === "string" && v.trim() && v.trim() !== "null" ? v.trim().slice(0, n) : "");
 const isDay = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
 
@@ -66,7 +69,7 @@ async function sortBatch(db: SupabaseClient, workspaceId: string, userId: string
     "the page the item is about; null when no link fits. register — true when that link is where one applies or registers.",
     "Items:",
     ...items.map((x, i) => [
-      `${i}. [${x.source}${x.author ? ` · ${x.author}` : ""}] Saved as: ${x.title}`,
+      `${i}. [${x.source}${x.author ? ` · ${x.author}` : ""}] Saved as: ${HEADLINE.test(x.title) ? "—" : x.title}`,
       x.text.slice(0, 900),
       links[i].length ? `Links: ${links[i].map((u, k) => `${k + 1}) ${u}`).join("  ")}` : "Links: none",
     ].join("\n")),
@@ -94,7 +97,11 @@ async function sortBatch(db: SupabaseClient, workspaceId: string, userId: string
     const n = Number(a.link);
     const main = Number.isInteger(n) && n >= 1 && n <= links[i].length ? links[i][n - 1] : null;
     const deadline = clip(a.deadline, 10);
-    const title = clip(a.title, 120).replace(/\s+/g, " ");
+    const aiTitle = clip(a.title, 120).replace(/\s+/g, " ");
+    // A headline from the AI too: the text's first real line instead (only when the old title is a headline).
+    const firstLine = () => item.text.split("\n").map((l) => l.trim())
+      .find((l) => l.length >= 12 && !HEADLINE.test(l) && l !== item.author && !/^(LinkedIn|Gmail|Instagram|Facebook|Web) · /.test(l));
+    const title = !HEADLINE.test(aiTitle) ? aiTitle : HEADLINE.test(item.title) ? (firstLine() ?? "").slice(0, 120) : "";
 
     const { data: row } = await db.from("items").select("props, body, url, due_on").eq("id", item.id).single();
     let body: string | null = row?.body ?? null;
