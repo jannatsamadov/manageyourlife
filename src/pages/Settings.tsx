@@ -12,6 +12,7 @@ import { Switch } from "@/components/ui/switch";
 import { Separator } from "@/components/ui/separator";
 import { AI_MODELS, getSettings, saveSettings, type Settings } from "@/lib/settings";
 import NotificationsCard from "@/components/settings/NotificationsCard";
+import ExtensionCard from "@/components/settings/ExtensionCard";
 import TelegramConnect from "@/components/settings/TelegramConnect";
 import GoogleConnect from "@/components/settings/GoogleConnect";
 import ApiTokens from "@/components/settings/ApiTokens";
@@ -77,6 +78,8 @@ export default function SettingsPage() {
       </div>
 
       <NotificationsCard />
+
+      <ExtensionCard />
 
       <TelegramConnect />
 

@@ -30,3 +30,6 @@ verify_jwt = false
 
 [functions.gmail]
 verify_jwt = false
+
+[functions.ext-signin]
+verify_jwt = false

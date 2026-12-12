@@ -38,3 +38,10 @@ body.options { max-width: 820px; margin: 0 auto; padding: 16px; }
 .options .doc td:first-child::after { content: " 🔒"; }
 .options .bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .options .saved { color: var(--accent); }
+
+/* popup sign-in (#212) */
+.login { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 8px; border-bottom: 1px solid var(--line); }
+.login b { width: 100%; }
+.login input { flex: 1 1 160px; padding: 5px 7px; }
+.login .err { width: 100%; color: var(--bad); font-size: 12px; }
+.login .err:empty { display: none; }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "ManageYourLife",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Fills the open form from your profile after you check it, and sends what you save on LinkedIn, Instagram and Facebook to your MYL Inbox.",
   "action": { "default_popup": "popup.html", "default_title": "Fill this form (Alt+Shift+F)" },
   "options_page": "options.html",
@@ -10,6 +10,11 @@
     {
       "matches": ["https://www.linkedin.com/*", "https://www.instagram.com/*", "https://www.facebook.com/*", "https://web.facebook.com/*"],
       "js": ["sites.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://manageyourlife.netlify.app/*", "http://localhost:8080/*"],
+      "js": ["app.js"],
       "run_at": "document_idle"
     }
   ],

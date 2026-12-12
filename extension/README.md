@@ -3,7 +3,7 @@
 A browser extension (Edge, Chrome and other Chromium browsers) that fills the open form from your profile after you check it, and sends what you save on LinkedIn, Instagram and Facebook to your MYL Inbox.
 
 - **Install:** `edge://extensions` → Developer mode → Load unpacked → this folder. After an update: the ↻ button on its card.
-- **Sign in:** ⚙ → Hesab → the same e-mail and password as the app. The extension keeps its own sign-in and renews it; "Çıx" ends it.
+- **Sign in:** click the extension icon → e-mail + password (the same as the app), or "Saytla": the app (Settings → Browser extension → Connect) signs it in with a one-time code, no password. ⚙ → Hesab shows who is signed in; "Çıx" ends only the extension's own sign-in.
 
 ## Forms (Alt+Shift+F)
 - **Profile:** ⚙ → fill in or import a JSON file (`{"profiles": {"az": {…}, "en": {…}}}`). It stays in this browser.

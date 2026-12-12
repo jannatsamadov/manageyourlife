@@ -16,6 +16,7 @@ async function start() {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   store = await chrome.storage.local.get({ profiles: { az: {}, en: {} }, mem: {}, files: [] });
   signedIn = !!(await chrome.runtime.sendMessage({ type: "me" }))?.email;
+  showLogin();
   try {
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["page.js"] });
     [{ result: page }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => window.__mylForms.read() });
@@ -34,9 +35,33 @@ async function start() {
   render();
   summary();
   if (!Object.keys(store.profiles.az || {}).length && !Object.keys(store.profiles.en || {}).length) status("Profil boşdur — ⚙");
-  const unknown = rows.filter((r) => r.f.kind !== "file" && !r.key && !(norm(r.f.label) in store.mem) && norm(r.f.label));
+  const unknown = unknownRows();
   $("#ai").hidden = !unknown.length;
   if (unknown.length && signedIn) ask(unknown);
+}
+
+const unknownRows = () => rows.filter((r) => r.f.kind !== "file" && !r.key && !(norm(r.f.label) in store.mem) && norm(r.f.label));
+
+// Signed out: the sign-in form on top of the popup (#212), as in other extensions; "Saytla" signs in from the app.
+function showLogin() {
+  const form = $("#login");
+  form.hidden = signedIn;
+  if (signedIn) return;
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    $("#loginError").textContent = "";
+    const r = await chrome.runtime.sendMessage({ type: "signin", email: $("#email").value, password: $("#password").value });
+    if (r?.error) {
+      $("#loginError").textContent = r.error;
+      return;
+    }
+    signedIn = true;
+    form.hidden = true;
+    status(`✓ ${r.email}`);
+    const unknown = unknownRows();
+    if (unknown.length) ask(unknown);
+  };
+  $("#viaApp").onclick = () => chrome.tabs.create({ url: "https://manageyourlife.netlify.app/settings#extension" });
 }
 
 function decide(f) {

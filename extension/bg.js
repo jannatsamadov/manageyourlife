@@ -6,11 +6,15 @@ const PUBLISHABLE_KEY = "sb_publishable_I3iHd2nIAqL1zw6wiVJgFA_95iSQ5qb"; // pub
 const CAPTURE_FN = `${SUPABASE}/functions/v1/capture`;
 const MAX_SENT = 5000;
 
+// The app's pages, where app.js may pass a one-time sign-in code (#212).
+const APP_ORIGINS = ["https://manageyourlife.netlify.app", "http://localhost:8080"];
+
 // ---- sign-in ----
+// grant "password" / "refresh_token" → /token; "link" → /verify with the app's one-time code (its own new session).
 async function authCall(grant, body) {
   let res;
   try {
-    res = await fetch(`${SUPABASE}/auth/v1/token?grant_type=${grant}`, {
+    res = await fetch(grant === "link" ? `${SUPABASE}/auth/v1/verify` : `${SUPABASE}/auth/v1/token?grant_type=${grant}`, {
       method: "POST",
       headers: { apikey: PUBLISHABLE_KEY, "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -161,6 +165,11 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     token: async () => ({ token: await accessToken() }),
     signin: () => authCall("password", { email: String(msg.email || "").trim(), password: String(msg.password || "") })
       .then((s) => ({ email: s.email }), (e) => ({ error: e.message })),
+    "signin-link": async () => {
+      if (!APP_ORIGINS.includes(new URL(sender.url || "about:blank").origin)) return { error: "only from the app" };
+      return authCall("link", { type: "magiclink", token_hash: String(msg.token_hash || "") })
+        .then((s) => ({ email: s.email }), (e) => ({ error: e.message }));
+    },
     signout: async () => (await signOut(), {}),
     me: async () => {
       const { session } = await chrome.storage.local.get({ session: null });

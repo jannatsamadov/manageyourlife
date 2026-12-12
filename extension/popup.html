@@ -14,6 +14,14 @@
     <button id="settings" class="ghost" title="Profil, fayllar, AI açarı">⚙</button>
     <button id="fill" class="primary" title="Seçilmiş xanaları doldur. Formu göndərmir.">Doldur</button>
   </header>
+  <form id="login" class="login" hidden>
+    <b>MYL hesabı</b>
+    <input id="email" type="email" placeholder="E-poçt" autocomplete="username" required />
+    <input id="password" type="password" placeholder="Şifrə" autocomplete="current-password" required />
+    <button class="primary" type="submit">Daxil ol</button>
+    <button id="viaApp" type="button" title="Saytda daxil olmusunuzsa: Settings → Browser extension → Connect">Saytla</button>
+    <span id="loginError" class="err"></span>
+  </form>
   <main id="rows"></main>
   <script type="module" src="popup.js"></script>
 </body>
