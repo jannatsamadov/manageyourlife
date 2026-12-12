@@ -21,3 +21,6 @@ verify_jwt = false
 
 [functions.forms]
 verify_jwt = false
+
+[functions.capture]
+verify_jwt = false

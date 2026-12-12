@@ -85,6 +85,12 @@ $("#token").onchange = async () => {
   saved();
 };
 
+const { autoCapture, savedAll } = await chrome.storage.local.get({ autoCapture: true, savedAll: true });
+$("#auto").checked = autoCapture;
+$("#all").checked = savedAll;
+$("#auto").onchange = async () => { await chrome.storage.local.set({ autoCapture: $("#auto").checked }); saved(); };
+$("#all").onchange = async () => { await chrome.storage.local.set({ savedAll: $("#all").checked }); saved(); };
+
 $("#forget").onclick = async () => {
   if (!confirm("Öyrənilmiş xana adları silinsin?")) return;
   store.mem = {};

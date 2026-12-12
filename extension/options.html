@@ -21,11 +21,17 @@
   <div class="bar"><input id="addfile" type="file" accept=".pdf,.doc,.docx" multiple /></div>
   <table id="files"><tbody></tbody></table>
 
-  <h2 title="Qayda ilə tanınmayan xanalar üçün. Tətbiqdə Ayarlar → API & MCP → token yaradın (read).">AI</h2>
+  <h2 title="AI tanımadığı xanalar üçün və Inbox-a göndərmək üçün. Tətbiqdə Settings → MCP → token yaradın (Read + write).">Token</h2>
   <div class="bar">
     <input id="token" type="password" placeholder="myl_…" size="40" autocomplete="off" />
     <span id="memcount" class="muted"></span>
     <button id="forget" title="Öyrənilmiş xana adlarını sil">Unut</button>
+  </div>
+
+  <h2 title="LinkedIn saved posts / jobs, Instagram All posts, Facebook Saved açılanda yeni olanlar Inbox-a gedir, AI növünü təyin edir. Hər yerdə: sağ klik → MYL, ya da Alt+Shift+S.">Inbox</h2>
+  <div class="bar">
+    <label title="Saved səhifəsi açılanda avtomatik göndər"><input id="auto" type="checkbox" /> Avto</label>
+    <label title="Söndürülsə, Instagram və Facebook-da yalnız adı MYL olan kolleksiya göndərilir"><input id="all" type="checkbox" /> FB/IG hamısı</label>
   </div>
   <script type="module" src="options.js"></script>
 </body>

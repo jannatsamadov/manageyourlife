@@ -1,8 +1,20 @@
-# ManageYourLife Forms
+# ManageYourLife extension
 
-A browser extension that fills the open form from your profile after you check it (Edge, Chrome and other Chromium browsers).
+A browser extension (Edge, Chrome and other Chromium browsers) that fills the open form from your profile after you check it, and sends what you save on LinkedIn, Instagram and Facebook to your MYL Inbox.
 
-- **Install:** `edge://extensions` → Developer mode → Load unpacked → this folder. Shortcut: Alt+Shift+F.
+- **Install:** `edge://extensions` → Developer mode → Load unpacked → this folder. After an update: the ↻ button on its card.
+- **Token:** ⚙ → a `myl_` token from the app (Settings → MCP, Read + write).
+
+## Forms (Alt+Shift+F)
 - **Profile:** ⚙ → fill in or import a JSON file (`{"profiles": {"az": {…}, "en": {…}}}`). It stays in this browser.
 - **How a field is recognised:** your own earlier choice → rules (the `autocomplete` attribute, label words in az / en / ru) → AI. The AI (`supabase/functions/forms`) gets only the field labels and the key names, never a value; each answer is remembered, so a label goes to the AI once.
 - **Never:** submits a form, fills passwords, codes, money or another person's fields, ticks consent boxes.
+
+## Inbox
+- **Automatic, only new ones:** open LinkedIn → My items → Saved posts / Saved jobs, Instagram → Saved → All posts, Facebook → Saved. What is on the screen goes to the Inbox; scroll to send more. ⚙ → "FB/IG hamısı" off = only the Instagram collection / Facebook list named **MYL**.
+- **LinkedIn message:** open the conversation → "→ MYL" button. Read only: nothing is ever written on LinkedIn.
+- **Anything else:** right click → "→ MYL" (a page, a link, selected text), or Alt+Shift+S.
+- **AI sorting** (`supabase/functions/capture`): each new item gets its Kind (job, resource, idea, to-do, question) and a one-line comment; for a job: role, organisation, place, deadline.
+- The extension only reads what you opened; it sends no requests to these sites.
+
+Gmail: `connectors/gmail/` (an Apps Script in your Google account sends starred or "MYL"-labelled mails).
