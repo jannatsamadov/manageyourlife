@@ -49,7 +49,8 @@ async function accessToken() {
 async function signOut() {
   const { session } = await chrome.storage.local.get({ session: null });
   if (session) {
-    await fetch(`${SUPABASE}/auth/v1/logout`, { method: "POST", headers: { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${session.access_token}` } }).catch(() => {});
+    // scope=local: only this extension's sign-in ends (the default would sign the user out on every device)
+    await fetch(`${SUPABASE}/auth/v1/logout?scope=local`, { method: "POST", headers: { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${session.access_token}` } }).catch(() => {});
   }
   await chrome.storage.local.remove("session");
 }
