@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { Calendar, Settings, LogOut, StickyNote, Trash2, Orbit, ListChecks, Wallet, UserRound } from "lucide-react";
+import { Calendar, Settings, LogOut, StickyNote, Trash2, Orbit, ListChecks, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import ChatPanel from "@/components/ChatPanel";
@@ -18,8 +18,8 @@ const navItems = [
   { title: "Money", path: "/money", icon: Wallet },
   { title: "Notes", path: "/notes", icon: StickyNote },
   { title: "Trash", path: "/trash", icon: Trash2 },
-  { title: "Settings", path: "/settings", icon: Settings },
 ];
+// Settings and the profile: one page, at the bottom of the menu (owner, 2026-12-15).
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
@@ -57,20 +57,20 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
             <Tooltip>
               <TooltipTrigger asChild>
                 <NavLink
-                  to="/profile"
+                  to="/settings"
                   className={cn(
                     "flex items-center gap-3 rounded-lg px-2.5 lg:px-3 py-2.5 text-sm font-medium transition-colors justify-center lg:justify-start",
-                    location.pathname === "/profile"
+                    location.pathname === "/settings"
                       ? "bg-primary/10 text-primary"
                       : "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
                   )}
                 >
-                  <UserRound className="h-4 w-4 shrink-0" />
-                  <span className="hidden lg:block">Profile</span>
+                  <Settings className="h-4 w-4 shrink-0" />
+                  <span className="hidden lg:block">Settings</span>
                 </NavLink>
               </TooltipTrigger>
-              <TooltipContent side="right" className="lg:hidden">
-                Profile
+              <TooltipContent side="right">
+                Settings and profile
               </TooltipContent>
             </Tooltip>
             <Tooltip>

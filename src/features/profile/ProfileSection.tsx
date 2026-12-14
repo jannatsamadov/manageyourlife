@@ -1,6 +1,7 @@
-// Profile (P-70 item 10, T-113): the account, the birth date and the Chronos Timer.
+// Profile (P-70 item 10, T-113): the account, the birth date and the Chronos Timer. Since 2026-12-15 the top of
+// Settings (owner: "profil və settings hissələrini birləşdirə bilərsən … Aşağıda olsun"), no page of its own.
 import { useEffect, useState } from "react";
-import { Info, LogOut } from "lucide-react";
+import { Info, LogOut, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
@@ -13,7 +14,7 @@ import ChronosTimer from "@/features/profile/ChronosTimer";
 const today = () => new Date().toISOString().slice(0, 10);
 const isBirthDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && v >= "1900-01-01" && v <= today();
 
-export default function ProfilePage() {
+export default function ProfileSection() {
   const { user, signOut } = useAuth();
   const { profile, save } = useProfile();
   const [draft, setDraft] = useState("");
@@ -30,10 +31,13 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 animate-fade-in">
-      <h2 className="text-2xl font-bold text-foreground">Profile</h2>
-
+    <>
       <div className="glass-card space-y-5 p-6">
+        <div className="flex items-center gap-3">
+          <UserRound className="h-5 w-5 text-primary" />
+          <h3 className="text-lg font-semibold text-foreground">Profile</h3>
+        </div>
+
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-xs text-muted-foreground">Account</div>
@@ -69,6 +73,6 @@ export default function ProfilePage() {
       </div>
 
       {profile?.birth_date && <ChronosTimer birthDate={profile.birth_date} />}
-    </div>
+    </>
   );
 }
