@@ -152,7 +152,9 @@ export default function FolderCard({ dir, color, onOpen, onNewNote, onColor, onD
             </div>
           </div>
           <div className="footer">
-            <span className="cover-notes-count">{thousands(dir.count)} notes</span>
+            <span className="cover-notes-count">
+              {[dir.count || !dir.fileCount ? `${thousands(dir.count)} notes` : "", dir.fileCount ? `${thousands(dir.fileCount)} files` : ""].filter(Boolean).join(" · ")}
+            </span>
           </div>
         </div>
       </div>

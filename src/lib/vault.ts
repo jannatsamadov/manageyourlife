@@ -37,6 +37,23 @@ export async function scanAll() {
   return total;
 }
 
+// A file of the vault (PDF, picture…) in a new tab, by a link that works for an hour. The tab opens at once (a tab
+// opened after the wait would be blocked as a pop-up), then goes to the file.
+export async function openFile(path: string) {
+  const tab = window.open("", "_blank");
+  try {
+    const url = (await vault<{ urls: Record<string, string> }>("urls", { paths: [path] })).urls[path];
+    if (!url) throw new Error("No link for this file");
+    if (tab) {
+      tab.opener = null;
+      tab.location.href = url;
+    } else window.location.href = url;
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
+}
+
 // The index of the live files (no note text: that is read from the file when a note opens).
 export async function loadIndex() {
   const out: VaultFile[] = [];
@@ -68,6 +85,10 @@ export async function searchText(q: string) {
 export const isNote = (path: string) => /\.md$/i.test(path);
 export const isImage = (path: string) => /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i.test(path);
 export const isVideo = (path: string) => /\.(mp4|webm|mov|m4v)$/i.test(path);
+// Files a folder lists besides its notes (papers, pictures, videos — e.g. Documents/Shared Documents for forms).
+// Not: text and code files (machine output in Projects), Obsidian's pasted images (they live inside their notes).
+export const isDocument = (path: string) =>
+  (/\.(pdf|docx?|xlsx?|pptx?|odt|ods|odp|rtf|epub|csv)$/i.test(path) || isImage(path) || isVideo(path)) && !/^Pasted image \d/i.test(fileName(path));
 export const fileName = (path: string) => path.split("/").pop()!;
 export const folderOf = (path: string) => path.split("/").slice(0, -1).join("/");
 export const joinPath = (folder: string, name: string) => (folder ? `${folder}/${name}` : name);
@@ -81,7 +102,9 @@ export type Dir = {
   path: string;
   dirs: Dir[];
   notes: VaultFile[];
-  count: number;
+  files: VaultFile[]; // documents, pictures, videos (isDocument)
+  count: number; // notes, subfolders included
+  fileCount: number; // files, subfolders included
   latest: VaultFile[];
   todoOpen: number;
   todoDone: number;
@@ -90,25 +113,32 @@ export type Dir = {
 };
 
 export function buildTree(files: VaultFile[]) {
-  const root: Dir = { name: "", path: "", dirs: [], notes: [], count: 0, latest: [], todoOpen: 0, todoDone: 0, modified: "", tag: null };
+  const empty = (name: string, path: string): Dir =>
+    ({ name, path, dirs: [], notes: [], files: [], count: 0, fileCount: 0, latest: [], todoOpen: 0, todoDone: 0, modified: "", tag: null });
+  const root = empty("", "");
   const dirs = new Map([["", root]]);
   const dirOf = (path: string): Dir => {
     let d = dirs.get(path);
     if (!d) {
-      d = { name: fileName(path), path, dirs: [], notes: [], count: 0, latest: [], todoOpen: 0, todoDone: 0, modified: "", tag: null };
+      d = empty(fileName(path), path);
       dirOf(folderOf(path)).dirs.push(d);
       dirs.set(path, d);
     }
     return d;
   };
-  for (const f of files) if (isNote(f.path)) dirOf(folderOf(f.path)).notes.push(f);
+  for (const f of files) {
+    if (isNote(f.path)) dirOf(folderOf(f.path)).notes.push(f);
+    else if (isDocument(f.path)) dirOf(folderOf(f.path)).files.push(f);
+  }
   const fill = (d: Dir): VaultFile[] => {
     d.dirs.sort((a, b) => a.name.localeCompare(b.name, "az"));
     d.notes.sort((a, b) => a.title.localeCompare(b.title, "az"));
+    d.files.sort((a, b) => fileName(a.path).localeCompare(fileName(b.path), "az"));
     const all = [...d.notes, ...d.dirs.flatMap(fill)];
     d.count = all.length;
+    d.fileCount = d.files.length + d.dirs.reduce((s, x) => s + x.fileCount, 0);
     d.latest = [...all].sort((a, b) => b.modified_at.localeCompare(a.modified_at)).slice(0, 6);
-    d.modified = d.latest[0]?.modified_at ?? "";
+    d.modified = [d.latest[0]?.modified_at ?? "", ...d.files.map((f) => f.modified_at), ...d.dirs.map((x) => x.modified)].sort().pop() ?? "";
     d.todoOpen = all.reduce((s, f) => s + f.todo_open, 0);
     d.todoDone = all.reduce((s, f) => s + f.todo_done, 0);
     const tags = new Map<string, number>();

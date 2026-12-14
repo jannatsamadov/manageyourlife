@@ -2,13 +2,14 @@
 // List: folders at the side, the note on the right. Gallery: folders as the owner's folder cards, notes as cards; the
 // note opens at the side. Notes move by drag and drop onto a folder or from the hover menu.
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, FileText, Loader2, Plus, RefreshCw, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, File, FileImage, FileText, FileVideo, Loader2, Plus, RefreshCw, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import NoteCard from "@/components/NoteCard";
 import { useVault } from "@/hooks/useVault";
-import { folderOf, INBOX, isNote, searchText, type Dir, type VaultFile } from "@/lib/vault";
+import { fileName, folderOf, INBOX, isImage, isNote, isVideo, openFile, searchText, type Dir, type VaultFile } from "@/lib/vault";
+import { toast } from "@/hooks/use-toast";
 import FolderCard, { NOTE_DRAG } from "./FolderCard";
 import NotePanel from "./NotePanel";
 import { NoteDialogs, NoteMenu, type NoteAction } from "./NoteActions";
@@ -56,6 +57,24 @@ function NoteRow({ f, depth, selected, onOpen, onAction, hint }: {
   );
 }
 
+// A document, picture or video of the folder: opens in a new tab.
+function FileRow({ f, depth }: { f: VaultFile; depth: number }) {
+  const Icon = isImage(f.path) ? FileImage : isVideo(f.path) ? FileVideo : File;
+  const open = () => openFile(f.path).catch((e) => toast({ title: "Not opened", description: (e as Error).message, variant: "destructive" }));
+  return (
+    <button
+      type="button"
+      onClick={open}
+      title="Open"
+      className="flex w-full items-center gap-1.5 rounded-md py-1 pr-1 text-left text-sm text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+      style={{ paddingLeft: 8 + depth * 14 }}
+    >
+      <Icon className="h-3.5 w-3.5 shrink-0 opacity-60" />
+      <span className="min-w-0 flex-1 truncate">{fileName(f.path)}</span>
+    </button>
+  );
+}
+
 function DirRows({ dir, depth, open, toggle, selected, onOpen, onAction, onDrop }: {
   dir: Dir; depth: number; open: Set<string>; toggle: (p: string) => void; selected: string | null;
   onOpen: (p: string) => void; onAction: (a: NoteAction, f: VaultFile) => void; onDrop: (note: string, folder: string) => void;
@@ -79,13 +98,14 @@ function DirRows({ dir, depth, open, toggle, selected, onOpen, onAction, onDrop 
             >
               <Chevron className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">{d.name}</span>
-              <span className="text-[11px] tabular-nums text-muted-foreground/60">{d.count}</span>
+              <span className="text-[11px] tabular-nums text-muted-foreground/60">{d.count + d.fileCount}</span>
             </button>
             {expanded && <DirRows dir={d} depth={depth + 1} open={open} toggle={toggle} selected={selected} onOpen={onOpen} onAction={onAction} onDrop={onDrop} />}
           </div>
         );
       })}
       {dir.notes.map((f) => <NoteRow key={f.id} f={f} depth={depth} selected={selected === f.path} onOpen={onOpen} onAction={onAction} />)}
+      {dir.files.map((f) => <FileRow key={f.id} f={f} depth={depth} />)}
     </>
   );
 }
@@ -329,6 +349,11 @@ export default function VaultView() {
               {here.notes.length > 0 && (
                 <div className="mt-2 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                   {here.notes.map((f) => <GalleryNote key={f.id} f={f} onOpen={openNote} onAction={act} />)}
+                </div>
+              )}
+              {here.files.length > 0 && (
+                <div className="mt-4 grid grid-cols-1 gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {here.files.map((f) => <FileRow key={f.id} f={f} depth={0} />)}
                 </div>
               )}
             </>
