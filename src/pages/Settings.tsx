@@ -17,6 +17,7 @@ import TelegramConnect from "@/components/settings/TelegramConnect";
 import GoogleConnect from "@/components/settings/GoogleConnect";
 import ApiTokens from "@/components/settings/ApiTokens";
 import ProfileSection from "@/features/profile/ProfileSection";
+import FormProfileCard from "@/features/profile/FormProfileCard";
 
 export default function SettingsPage() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -39,6 +40,8 @@ export default function SettingsPage() {
       </div>
 
       <ProfileSection />
+
+      <FormProfileCard />
 
       <div className="space-y-6 glass-card p-6">
         <div className="flex items-center gap-3">

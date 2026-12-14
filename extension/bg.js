@@ -59,6 +59,44 @@ async function signOut() {
   await chrome.storage.local.remove("session");
 }
 
+// ---- the form profile in the app (#216): profiles.birth_date + profiles.form_profile of the signed-in user ----
+const PROFILES = `${SUPABASE}/rest/v1/profiles`;
+const DOC_KEYS = ["fin", "id_card", "passport", "passport_expiry"]; // never sent (the database refuses them too)
+const userIdOf = (token) => {
+  try {
+    return JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).sub || null;
+  } catch {
+    return null;
+  }
+};
+
+const ownPage = (sender) => !!sender?.url && sender.url.startsWith(chrome.runtime.getURL(""));
+
+async function profileGet() {
+  const token = await accessToken();
+  if (!token) return { error: "login" };
+  const res = await fetch(`${PROFILES}?select=birth_date,form_profile`, { headers: { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${token}` } });
+  if (!res.ok) return { error: String(res.status) };
+  const [row] = await res.json();
+  return { birth_date: row?.birth_date ?? null, form_profile: row?.form_profile ?? {} };
+}
+
+async function profileSave(formProfile, birthDate) {
+  const token = await accessToken();
+  if (!token) return { error: "login" };
+  const clean = {};
+  for (const lang of ["az", "en"]) {
+    clean[lang] = Object.fromEntries(Object.entries(formProfile?.[lang] || {}).filter(([k, v]) => typeof v === "string" && v && !DOC_KEYS.includes(k)));
+  }
+  const body = { user_id: userIdOf(token), form_profile: clean, ...(birthDate ? { birth_date: birthDate } : {}) };
+  const res = await fetch(`${PROFILES}?on_conflict=user_id`, {
+    method: "POST",
+    headers: { apikey: PUBLISHABLE_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify(body),
+  });
+  return res.ok ? {} : { error: (await res.text()).slice(0, 200) || String(res.status) };
+}
+
 const sourceOf = (url) => {
   const h = (() => { try { return new URL(url).hostname; } catch { return ""; } })();
   if (/(^|\.)linkedin\.com$/.test(h)) return "linkedin";
@@ -163,6 +201,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       return r;
     },
     token: async () => ({ token: await accessToken() }),
+    // only for the extension's own pages (popup, settings), never for a script on a web page
+    "profile-get": async () => (ownPage(sender) ? profileGet() : { error: "not allowed" }),
+    "profile-save": async () => (ownPage(sender) ? profileSave(msg.form_profile, msg.birth_date) : { error: "not allowed" }),
     signin: () => authCall("password", { email: String(msg.email || "").trim(), password: String(msg.password || "") })
       .then((s) => ({ email: s.email }), (e) => ({ error: e.message })),
     "signin-link": async () => {

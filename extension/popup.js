@@ -2,6 +2,7 @@
 // Field → key: the owner's own earlier choice → rules (match.js) → an earlier AI answer → AI (labels only, once per label).
 import { KEYS, KEY } from "./keys.js";
 import { norm, ruleKey, detectLang, valueFor } from "./match.js";
+import { pull } from "./profile.js";
 
 const FORMS_FN = "https://svvnimydbddqxbttofdz.supabase.co/functions/v1/forms";
 const SRC = { rule: ["qayda", "Qayda ilə tanındı (0 token)"], me: ["siz", "Əvvəl özünüz seçmişdiniz"], ai: ["AI", "AI tanıdı; cavab yadda saxlanıb, bu ad bir də AI-yə getməyəcək"], file: ["fayl", "Fayl xanası"] };
@@ -16,6 +17,12 @@ async function start() {
   [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   store = await chrome.storage.local.get({ profiles: { az: {}, en: {} }, mem: {}, files: [] });
   signedIn = !!(await chrome.runtime.sendMessage({ type: "me" }))?.email;
+  // the profile as the app has it now (#216); offline → the copy kept here
+  const fresh = signedIn ? await pull(store.profiles) : null;
+  if (fresh) {
+    store.profiles = fresh;
+    chrome.storage.local.set({ profiles: fresh });
+  }
   showLogin();
   try {
     await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ["page.js"] });

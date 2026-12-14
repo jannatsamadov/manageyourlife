@@ -6,7 +6,7 @@ A browser extension (Edge, Chrome and other Chromium browsers) that fills the op
 - **Sign in:** click the extension icon → e-mail + password (the same as the app), or "Saytla": the app (Settings → Browser extension → Connect) signs it in with a one-time code, no password. ⚙ → Hesab shows who is signed in; "Çıx" ends only the extension's own sign-in.
 
 ## Forms (Alt+Shift+F)
-- **Profile:** ⚙ → fill in or import a JSON file (`{"profiles": {"az": {…}, "en": {…}}}`). It stays in this browser.
+- **Profile:** kept in MYL (Settings → Form profile) and read from there when signed in; edit it in the app or in ⚙ (or import a JSON file `{"profiles": {"az": {…}, "en": {…}}}`). 🔒 ID card, FİN and passport numbers stay in this browser only.
 - **How a field is recognised:** your own earlier choice → rules (the `autocomplete` attribute, label words in az / en / ru) → AI. The AI (`supabase/functions/forms`) gets only the field labels and the key names, never a value; each answer is remembered, so a label goes to the AI once.
 - **Never:** submits a form, fills passwords, codes, money or another person's fields, ticks consent boxes.
 

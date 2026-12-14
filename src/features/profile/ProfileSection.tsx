@@ -57,7 +57,7 @@ export default function ProfileSection() {
               <TooltipTrigger asChild>
                 <Info className="h-3.5 w-3.5 text-muted-foreground" aria-label="What it is for" />
               </TooltipTrigger>
-              <TooltipContent>For the Chronos Timer: 120 years counted down</TooltipContent>
+              <TooltipContent>For the Chronos Timer (120 years counted down) and for forms</TooltipContent>
             </Tooltip>
           </div>
           <input

@@ -821,18 +821,21 @@ export type Database = {
         Row: {
           birth_date: string | null
           created_at: string
+          form_profile: Json
           updated_at: string
           user_id: string
         }
         Insert: {
           birth_date?: string | null
           created_at?: string
+          form_profile?: Json
           updated_at?: string
           user_id?: string
         }
         Update: {
           birth_date?: string | null
           created_at?: string
+          form_profile?: Json
           updated_at?: string
           user_id?: string
         }

@@ -1,10 +1,28 @@
 // Settings (#207, #208): the MYL sign-in, the az / en profile, files (CV, letters), what was learned, Inbox options.
-// The profile and files stay in this browser only.
+// The profile is kept in the app (#216, Settings → Form profile) and read from there; 🔒 keys (ID card, FİN,
+// passport) and the files stay in this browser only.
 import { KEYS } from "./keys.js";
+import { pull, push } from "./profile.js";
 
 const $ = (s) => document.querySelector(s);
 let store = await chrome.storage.local.get({ profiles: { az: {}, en: {} }, files: [], mem: {} });
-let timer;
+let timer, pushTimer;
+
+// The app's profile (signed in) replaces the cached one; the 🔒 keys stay as they are here.
+async function refreshProfile() {
+  const fresh = await pull(store.profiles);
+  if (!fresh) return;
+  store.profiles = fresh;
+  await chrome.storage.local.set({ profiles: fresh });
+}
+await refreshProfile();
+const pushSoon = () => {
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(async () => {
+    const r = await push(store.profiles);
+    if (r?.error && r.error !== "login") $("#saved").textContent = "⚠ MYL";
+  }, 800);
+};
 
 function saved() {
   $("#saved").textContent = "✓";
@@ -39,6 +57,7 @@ function renderProfile() {
         store.profiles[lang] = { ...store.profiles[lang], [k.k]: input.value.trim() };
         if (!input.value.trim()) delete store.profiles[lang][k.k];
         chrome.storage.local.set({ profiles: store.profiles }).then(saved);
+        if (!k.doc) pushSoon();
       };
       tr.insertCell().append(input);
     }
@@ -93,6 +112,10 @@ $("#signin").onclick = async () => {
   $("#signin").disabled = false;
   $("#password").value = "";
   if (r?.error) $("#autherr").textContent = r.error;
+  else {
+    await refreshProfile();
+    renderProfile();
+  }
   showAccount();
 };
 $("#password").onkeydown = (e) => { if (e.key === "Enter") $("#signin").click(); };
@@ -124,6 +147,7 @@ $("#file").onchange = async (e) => {
     if (Array.isArray(data.files)) store.files = data.files;
     if (data.mem) store.mem = { ...store.mem, ...data.mem };
     await chrome.storage.local.set({ profiles: store.profiles, files: store.files, mem: store.mem });
+    pushSoon();
     renderProfile();
     renderFiles();
     renderMem();
