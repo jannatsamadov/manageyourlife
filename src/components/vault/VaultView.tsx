@@ -1,6 +1,8 @@
 // Notes (P-21, P-57): one notes system — the Markdown files of the vault (Obsidian on the laptop, the app anywhere).
 // List: folders at the side, the note on the right. Gallery: folders as the owner's folder cards, notes as cards; the
 // note opens at the side. Notes move by drag and drop onto a folder or from the hover menu.
+// Two pages share this view (owner, 2026-12-15: "notes ayrıdı docs ayrı"): Notes — the notes outside Documents;
+// Documents — the laptop's Documents folder, its notes and its files (papers, pictures, videos open in a new tab).
 import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, File, FileImage, FileText, FileVideo, Loader2, Plus, RefreshCw, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -8,7 +10,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import NoteCard from "@/components/NoteCard";
 import { useVault } from "@/hooks/useVault";
-import { fileName, folderOf, INBOX, isImage, isNote, isVideo, openFile, searchText, type Dir, type VaultFile } from "@/lib/vault";
+import { buildTree, DOCS, fileName, folderOf, inDocs, INBOX, isDocument, isImage, isNote, isVideo, openFile, searchText, type Dir, type VaultFile } from "@/lib/vault";
 import { toast } from "@/hooks/use-toast";
 import FolderCard, { NOTE_DRAG } from "./FolderCard";
 import NotePanel from "./NotePanel";
@@ -58,7 +60,7 @@ function NoteRow({ f, depth, selected, onOpen, onAction, hint }: {
 }
 
 // A document, picture or video of the folder: opens in a new tab.
-function FileRow({ f, depth }: { f: VaultFile; depth: number }) {
+function FileRow({ f, depth, hint }: { f: VaultFile; depth: number; hint?: string }) {
   const Icon = isImage(f.path) ? FileImage : isVideo(f.path) ? FileVideo : File;
   const open = () => openFile(f.path).catch((e) => toast({ title: "Not opened", description: (e as Error).message, variant: "destructive" }));
   return (
@@ -71,6 +73,7 @@ function FileRow({ f, depth }: { f: VaultFile; depth: number }) {
     >
       <Icon className="h-3.5 w-3.5 shrink-0 opacity-60" />
       <span className="min-w-0 flex-1 truncate">{fileName(f.path)}</span>
+      {hint && <span className="max-w-[40%] truncate text-[11px] opacity-50">{hint}</span>}
     </button>
   );
 }
@@ -120,16 +123,24 @@ function GalleryNote({ f, onOpen, onAction }: { f: VaultFile; onOpen: (p: string
   );
 }
 
-export default function VaultView() {
+export default function VaultView({ section = "notes" }: { section?: "notes" | "documents" }) {
   const v = useVault();
+  const docs = section === "documents";
+  const base = docs ? DOCS : ""; // the page's top folder
+  const title = docs ? "Documents" : "Notes";
+  const key = (k: "view" | "open" | "folder") => (docs ? `documents.${k}` : k === "open" ? "vault.open" : `notes.${k}`);
+  // Notes: the notes outside Documents. Documents: everything in Documents — notes and files.
+  const scoped = useMemo(() => v.files.filter((f) => (docs ? inDocs(f.path) : isNote(f.path) && !inDocs(f.path))), [v.files, docs]);
+  const tree = useMemo(() => buildTree(scoped), [scoped]);
+  const root = tree.dirs.get(base) ?? tree.root;
   // ?folder=Inbox (the old /inbox link) opens that folder; ?open=<path> (the Tasks page) opens that note.
   const [params] = useState(() => new URLSearchParams(window.location.search));
-  const [mode, setMode] = useState<Mode>(() => (!params.get("open") && remember.get("notes.view") === "gallery" ? "gallery" : "list"));
-  const [selected, setSelected] = useState<string | null>(() => params.get("open") ?? remember.get("vault.open"));
+  const [mode, setMode] = useState<Mode>(() => (!params.get("open") && remember.get(key("view")) === "gallery" ? "gallery" : "list"));
+  const [selected, setSelected] = useState<string | null>(() => params.get("open") ?? remember.get(key("open")));
   const [fresh, setFresh] = useState<string | null>(null); // a note just made here opens in edit mode
   const [asked] = useState(() => params.get("folder") ?? (params.get("open") ? folderOf(params.get("open")!) : null));
   const [open, setOpen] = useState<Set<string>>(() => new Set(asked ? asked.split("/").map((_, i, a) => a.slice(0, i + 1).join("/")) : []));
-  const [folder, setFolder] = useState(() => asked ?? remember.get("notes.folder") ?? "");
+  const [folder, setFolder] = useState(() => asked ?? remember.get(key("folder")) ?? base);
   const [q, setQ] = useState("");
   const [textHits, setTextHits] = useState<Set<string> | null>(null);
   const [naming, setNaming] = useState<string | null>(null);
@@ -137,16 +148,16 @@ export default function VaultView() {
 
   const switchMode = (m: Mode) => {
     setMode(m);
-    remember.set("notes.view", m);
+    remember.set(key("view"), m);
     if (m === "gallery") closeNote(); // the gallery opens a note only when one is clicked
   };
   const goFolder = (path: string) => {
     setFolder(path);
-    remember.set("notes.folder", path);
+    remember.set(key("folder"), path);
   };
   const openNote = (path: string) => {
     setSelected(path);
-    remember.set("vault.open", path);
+    remember.set(key("open"), path);
     setOpen((prev) => {
       const next = new Set(prev);
       const parts = path.split("/");
@@ -156,7 +167,7 @@ export default function VaultView() {
   };
   const closeNote = () => {
     setSelected(null);
-    remember.set("vault.open", null);
+    remember.set(key("open"), null);
   };
   const toggle = (path: string) => {
     goFolder(path);
@@ -176,7 +187,7 @@ export default function VaultView() {
   useEffect(() => {
     if (!v.index.data) return;
     if (selected && !v.index.data.some((f) => f.path === selected)) closeNote();
-    if (folder && !v.tree.dirs.has(folder)) goFolder("");
+    if (folder !== base && !tree.dirs.has(folder)) goFolder(base);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [v.index.data]);
 
@@ -194,12 +205,14 @@ export default function VaultView() {
     const s = q.trim().toLowerCase();
     if (!s) return null;
     const tag = s.startsWith("#") ? s.slice(1) : null;
-    return v.files
-      .filter((f) => isNote(f.path) && (f.path.toLowerCase().includes(s) || textHits?.has(f.path) || (tag && f.tags.some((t) => t.toLowerCase() === tag))))
+    return scoped
+      .filter((f) => isNote(f.path)
+        ? f.path.toLowerCase().includes(s) || textHits?.has(f.path) || (tag && f.tags.some((t) => t.toLowerCase() === tag))
+        : isDocument(f.path) && fileName(f.path).toLowerCase().includes(s))
       .slice(0, 200);
-  }, [q, v.files, textHits]);
+  }, [q, scoped, textHits]);
 
-  const create = async (name: string, where = mode === "gallery" ? folder : selected ? folderOf(selected) : INBOX) => {
+  const create = async (name: string, where = mode === "gallery" ? folder : selected ? folderOf(selected) : docs ? base : INBOX) => {
     setNaming(null);
     const path = await v.create(where, name);
     if (path) {
@@ -216,10 +229,12 @@ export default function VaultView() {
     const f = v.files.find((x) => x.path === path);
     if (f && folderOf(path) !== to) afterMove(path, await v.moveTo(f, to));
   };
-  const folders = useMemo(() => [...v.tree.dirs.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b, "az")), [v.tree]);
-  const here = v.tree.dirs.get(folder) ?? v.tree.root;
+  const folders = useMemo(() => [...tree.dirs.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b, "az")), [tree]);
+  const here = tree.dirs.get(folder) ?? root;
   const selectedFile = v.files.find((f) => f.path === selected);
-  const where = mode === "gallery" ? folder : selected ? folderOf(selected) : INBOX;
+  const where = mode === "gallery" ? folder : selected ? folderOf(selected) : docs ? base : INBOX;
+  // Breadcrumbs: the page's top folder, then each folder down to the open one.
+  const crumbs = [base, ...folder.split("/").filter(Boolean).map((_, i, a) => a.slice(0, i + 1).join("/")).filter((p) => p.length > base.length)];
 
   const panel = selected && (
     <NotePanel
@@ -239,7 +254,7 @@ export default function VaultView() {
     <TooltipProvider delayDuration={300}>
       {/* Header */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <h1 className="mr-1 text-xl font-bold text-foreground">Notes</h1>
+        <h1 className="mr-1 text-xl font-bold text-foreground">{title}</h1>
         <div className="flex overflow-hidden rounded-lg border border-border">
           {(["list", "gallery"] as Mode[]).map((m) => (
             <button
@@ -261,7 +276,7 @@ export default function VaultView() {
             className="w-full rounded-lg border border-border bg-card py-1.5 pl-9 pr-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary/40"
           />
         </div>
-        <Icon label={`New note in ${where || "Notes"}`} onClick={() => setNaming("")}><Plus className="h-4 w-4" /></Icon>
+        <Icon label={`New note in ${where || title}`} onClick={() => setNaming("")}><Plus className="h-4 w-4" /></Icon>
         <Icon label="Sync" onClick={() => v.scan.mutate()} disabled={v.scan.isPending}>
           <RefreshCw className={cn("h-4 w-4", v.scan.isPending && "animate-spin")} />
         </Icon>
@@ -289,12 +304,14 @@ export default function VaultView() {
             <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
               {results ? (
                 results.length ? (
-                  results.map((f) => <NoteRow key={f.id} f={f} depth={0} selected={selected === f.path} onOpen={openNote} onAction={act} hint={folderOf(f.path)} />)
+                  results.map((f) => isNote(f.path)
+                    ? <NoteRow key={f.id} f={f} depth={0} selected={selected === f.path} onOpen={openNote} onAction={act} hint={folderOf(f.path)} />
+                    : <FileRow key={f.id} f={f} depth={0} hint={folderOf(f.path)} />)
                 ) : (
                   <div className="py-8 text-center text-sm text-muted-foreground">—</div>
                 )
               ) : (
-                <DirRows dir={v.tree.root} depth={0} open={open} toggle={toggle} selected={selected} onOpen={openNote} onAction={act} onDrop={dropNote} />
+                <DirRows dir={root} depth={0} open={open} toggle={toggle} selected={selected} onOpen={openNote} onAction={act} onDrop={dropNote} />
               )}
             </div>
           </div>
@@ -302,7 +319,7 @@ export default function VaultView() {
             {panel || (
               <div className="flex flex-1 flex-col items-center justify-center gap-2 text-muted-foreground">
                 <FileText className="h-10 w-10 opacity-20" />
-                <span className="text-sm tabular-nums">{v.tree.root.count || ""}</span>
+                <span className="text-sm tabular-nums">{root.count + root.fileCount || ""}</span>
               </div>
             )}
           </div>
@@ -310,7 +327,7 @@ export default function VaultView() {
       ) : (
         <>
           <div className="mb-2 flex flex-wrap items-center gap-1 text-sm">
-            {["", ...folder.split("/").filter(Boolean).map((_, i, a) => a.slice(0, i + 1).join("/"))].map((p, i, all) => (
+            {crumbs.map((p, i, all) => (
               <span key={p || "/"} className="flex items-center gap-1">
                 {i > 0 && <ChevronRight className="h-3.5 w-3.5 text-muted-foreground/60" />}
                 <button
@@ -320,15 +337,22 @@ export default function VaultView() {
                   onDrop={(e) => { const n = e.dataTransfer.getData(NOTE_DRAG); if (n) dropNote(n, p); }}
                   className={cn("rounded-md px-1.5 py-0.5", i === all.length - 1 ? "font-semibold text-foreground" : "text-muted-foreground hover:text-foreground")}
                 >
-                  {p ? p.split("/").pop() : "Notes"}
+                  {p === base ? title : p.split("/").pop()}
                 </button>
               </span>
             ))}
           </div>
           {results ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {results.map((f) => <GalleryNote key={f.id} f={f} onOpen={openNote} onAction={act} />)}
-            </div>
+            <>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {results.filter((f) => isNote(f.path)).map((f) => <GalleryNote key={f.id} f={f} onOpen={openNote} onAction={act} />)}
+              </div>
+              {results.some((f) => !isNote(f.path)) && (
+                <div className="mt-4 grid grid-cols-1 gap-x-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {results.filter((f) => !isNote(f.path)).map((f) => <FileRow key={f.id} f={f} depth={0} hint={folderOf(f.path)} />)}
+                </div>
+              )}
+            </>
           ) : (
             <>
               {here.dirs.length > 0 && (

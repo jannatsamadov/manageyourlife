@@ -85,7 +85,7 @@ export async function searchText(q: string) {
 export const isNote = (path: string) => /\.md$/i.test(path);
 export const isImage = (path: string) => /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i.test(path);
 export const isVideo = (path: string) => /\.(mp4|webm|mov|m4v)$/i.test(path);
-// Files a folder lists besides its notes (papers, pictures, videos — e.g. Documents/Shared Documents for forms).
+// Files the Documents page lists besides notes (papers, pictures, videos — e.g. Shared Documents for forms).
 // Not: text and code files (machine output in Projects), Obsidian's pasted images (they live inside their notes).
 export const isDocument = (path: string) =>
   (/\.(pdf|docx?|xlsx?|pptx?|odt|ods|odp|rtf|epub|csv)$/i.test(path) || isImage(path) || isVideo(path)) && !/^Pasted image \d/i.test(fileName(path));
@@ -95,6 +95,9 @@ export const joinPath = (folder: string, name: string) => (folder ? `${folder}/$
 // A file name Windows and Obsidian links accept.
 export const safeName = (s: string) => s.trim().replace(/[\\/:*?"<>|#^[\]]+/g, "-").replace(/\s+/g, " ").replace(/[. ]+$/, "").slice(0, 150);
 export const INBOX = "Inbox"; // new notes from the app and the Inbox page
+// The laptop's Documents folder (papers, publications, files for forms): its own page, not part of Notes (owner, 2026-12-15).
+export const DOCS = "Documents";
+export const inDocs = (path: string) => path === DOCS || path.startsWith(`${DOCS}/`);
 
 // Folders of the notes, each with what the gallery shows: counts, latest notes, to-dos, last change, common tag.
 export type Dir = {

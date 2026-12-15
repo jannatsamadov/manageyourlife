@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router-dom";
-import { Calendar, Settings, LogOut, StickyNote, Trash2, Orbit, ListChecks, Wallet } from "lucide-react";
+import { Calendar, Settings, LogOut, StickyNote, Trash2, Orbit, ListChecks, Wallet, FolderOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/context/AuthContext";
 import ChatPanel from "@/components/ChatPanel";
@@ -17,6 +17,7 @@ const navItems = [
   { title: "Strategy", path: "/strategy", icon: Orbit },
   { title: "Money", path: "/money", icon: Wallet },
   { title: "Notes", path: "/notes", icon: StickyNote },
+  { title: "Documents", path: "/documents", icon: FolderOpen }, // the laptop's Documents folder, apart from Notes
   { title: "Trash", path: "/trash", icon: Trash2 },
 ];
 // Settings and the profile: one page, at the bottom of the menu (owner, 2026-12-15).

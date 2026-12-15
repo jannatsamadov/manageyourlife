@@ -11,6 +11,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import SchedulePlanning from "@/pages/SchedulePlanning";
 import SettingsPage from "@/pages/Settings";
 import Notes from "@/pages/Notes";
+import Documents from "@/pages/Documents";
 import Tasks from "@/pages/Tasks";
 import Money from "@/pages/Money";
 import Trash from "@/pages/Trash";
@@ -77,6 +78,7 @@ const AppRoutes = () => (
                   <Route path="/ideas" element={<Navigate to="/tasks?view=note-ideas" replace />} />
                   <Route path="/money" element={<Money />} />
                   <Route path="/notes" element={<Notes />} />
+                  <Route path="/documents" element={<Documents />} />
                   <Route path="/trash" element={<Trash />} />
                   <Route path="/settings" element={<SettingsPage />} />
                   <Route path="/profile" element={<Navigate to="/settings" replace />} />
