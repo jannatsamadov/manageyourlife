@@ -1,7 +1,8 @@
 // LinkedIn / Instagram / Facebook (#208): on the pages the owner opens, the saved things on screen go to the MYL Inbox
 // (only new ones): LinkedIn saved posts and saved jobs; Instagram only the collections named in ⚙ (default "MYL");
 // Facebook only the saved lists named in ⚙ (default "MYL"). In a LinkedIn conversation a "→ MYL" button sends it (read
-// only: nothing is ever written on LinkedIn). The script reads only what is on the screen and
+// only: nothing is ever written on LinkedIn). Elsewhere (feed, profiles, groups) each post gets a small "→ MYL" button
+// that sends that one post when pressed (⚙ → "Post düyməsi"). The script reads only what is on the screen and
 // makes no requests to the site; sending goes through the background (bg.js).
 (() => {
   if (window.__mylSites) return;
@@ -153,7 +154,65 @@
     return {};
   }
 
-  window.__mylSites = { scan };
+  // ---- one post in a feed (#208 stage 1): a "→ MYL" button on each post, so only the post the owner picks goes ----
+  // Each card gives { el, item() }: item() reads the post when the button is pressed (the text may grow after "see more").
+  const top = (els) => els.filter((el) => !els.some((o) => o !== el && o.contains(el)));
+
+  function linkedinFeedItem(card) {
+    const urn = (card.getAttribute("data-urn") || card.getAttribute("data-id") || "").match(/urn:li:(activity|ugcPost|share):\d+/)?.[0];
+    if (!urn) return null;
+    const author = lines(card.querySelector(".update-components-actor__title, .update-components-actor__name, a[href*='/in/'], a[href*='/company/']"))[0] || "";
+    const body = card.querySelector(".update-components-text, .feed-shared-update-v2__description, .feed-shared-inline-show-more-text");
+    const { title, text } = postText(body || card, author);
+    return { source: "linkedin", id: urn, url: `https://www.linkedin.com/feed/update/${urn}/`, author, title: title || author || "LinkedIn", text, links: outLinks(card) };
+  }
+
+  function instagramFeedItem(card) {
+    const a = [...card.querySelectorAll('a[href*="/p/"], a[href*="/reel/"]')]
+      .map((x) => (x.getAttribute("href") || "").match(/\/(p|reel)\/([\w-]+)/)).find(Boolean);
+    if (!a) return null;
+    const author = lines(card.querySelector("header a[href^='/'], a[role=link][href^='/']"))[0] || "";
+    const alt = (card.querySelector("img[alt]")?.getAttribute("alt") || "").trim();
+    const { title, text } = postText(card, author);
+    return {
+      source: "instagram", id: a[2], url: `https://www.instagram.com/${a[1]}/${a[2]}/`, author,
+      title: title || alt.split("\n")[0].slice(0, 200) || "Instagram", text: text || alt.slice(0, 2000),
+    };
+  }
+
+  function facebookFeedItem(card, base) {
+    const POST = /(\/posts\/|\/videos\/|\/reel\/|\/watch\/?\?v=|story_fbid=|\/permalink\/|\/photo|\/groups\/[^/]+\/(posts|permalink)\/)/;
+    const href = [...card.querySelectorAll("a[href]")].map((x) => x.getAttribute("href") || "").find((h) => POST.test(h));
+    const url = href ? fbTarget(href, base) : null;
+    const author = lines(card.querySelector("h2, h3, h4, strong"))[0] || "";
+    const { title, text } = postText(card, author);
+    if (!url && !text) return null;
+    // A post with no address of its own: its text names it, and the page it was on is the link back.
+    return { source: "facebook", id: url || `text:${hash(text)}`, url: url || base, author, title: title || author || "Facebook", text, links: outLinks(card) };
+  }
+
+  // The posts on any page of the three sites (feed, profile, group …), with the reader for each.
+  function feedCards(doc, href) {
+    let u;
+    try { u = new URL(href); } catch { return []; }
+    const host = u.hostname;
+    if (/linkedin\.com$/.test(host)) {
+      const els = [...doc.querySelectorAll('[data-urn^="urn:li:activity:"], [data-urn^="urn:li:ugcPost:"], [data-urn^="urn:li:share:"], [data-id^="urn:li:activity:"], [data-id^="urn:li:ugcPost:"], [data-id^="urn:li:share:"]')];
+      return top(els).map((el) => ({ el, item: () => linkedinFeedItem(el) }));
+    }
+    if (/instagram\.com$/.test(host)) {
+      const els = [...doc.querySelectorAll("article")].filter((el) => el.querySelector('a[href*="/p/"], a[href*="/reel/"]'));
+      return top(els).map((el) => ({ el, item: () => instagramFeedItem(el) }));
+    }
+    if (/facebook\.com$/.test(host)) {
+      // Comments are articles inside the post's article: only the outermost one is a post.
+      const els = [...doc.querySelectorAll("[role=article], div[aria-posinset]")].filter((el) => !el.parentElement?.closest("[role=article], div[aria-posinset]"));
+      return top(els).map((el) => ({ el, item: () => facebookFeedItem(el, href) }));
+    }
+    return [];
+  }
+
+  window.__mylSites = { scan, feedCards };
   if (window.__mylTest) return;
 
   // ---- on the real page ----
@@ -211,12 +270,47 @@
     };
   }
 
+  // A small "→ MYL" on each post the owner sees; nothing goes until it is pressed.
+  function addFeedButtons() {
+    for (const { el, item } of feedCards(document, location.href)) {
+      if (el.querySelector(":scope > .myl-post-btn")) continue;
+      const b = document.createElement("button");
+      b.className = "myl-post-btn";
+      b.type = "button";
+      b.textContent = "→ MYL";
+      b.title = "Bu postu MYL Inbox-a göndər";
+      b.style.cssText = "position:absolute;top:8px;right:56px;z-index:5;padding:2px 9px;border:0;border-radius:12px;background:#0a66c2;color:#fff;font:600 12px system-ui;cursor:pointer;opacity:.85;box-shadow:0 1px 4px #0003";
+      if (getComputedStyle(el).position === "static") el.style.position = "relative";
+      b.onclick = async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const x = item();
+        if (!x) { toast("MYL: bu postu oxuya bilmədim !"); return; }
+        b.disabled = true;
+        const r = await sendItems([x]);
+        b.disabled = false;
+        if (!r.error) { b.textContent = "✓ MYL"; b.style.background = "#1b5e20"; }
+        if (!r.error && !r.added) toast("→ MYL ✓", "Artıq Inbox-dadır");
+        else report(r);
+      };
+      el.appendChild(b);
+    }
+  }
+
+  function removeFeedButtons() {
+    document.querySelectorAll(".myl-post-btn").forEach((b) => b.remove());
+  }
+
   async function run() {
-    const { autoCapture, igFolders, fbLists } = await chrome.storage.local.get({ autoCapture: true, igFolders: "MYL", fbLists: "MYL" });
+    const { autoCapture, igFolders, fbLists, feedButtons } = await chrome.storage.local.get({ autoCapture: true, igFolders: "MYL", fbLists: "MYL", feedButtons: true });
     const names = (v) => v.split(",").map((s) => s.trim()).filter(Boolean);
     const found = scan(document, location.href, { igFolders: names(igFolders), fbLists: names(fbLists) });
     setButton(found.button);
     if (autoCapture && found.auto?.length) autoSend(found.auto);
+    // A saved page that sends by itself, or a conversation with its corner button, needs no post buttons;
+    // with "Avto" off, the post buttons let the owner pick single saved posts there too.
+    if (feedButtons && !found.button && !(autoCapture && found.auto)) addFeedButtons();
+    else removeFeedButtons();
   }
 
   // At most one scan per 1.5 s, also while the page keeps changing (LinkedIn never stops).

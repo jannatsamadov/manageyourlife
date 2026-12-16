@@ -122,8 +122,10 @@ $("#password").onkeydown = (e) => { if (e.key === "Enter") $("#signin").click();
 $("#signout").onclick = async () => { await chrome.runtime.sendMessage({ type: "signout" }); showAccount(); };
 showAccount();
 
-const { autoCapture, igFolders, fbLists } = await chrome.storage.local.get({ autoCapture: true, igFolders: "MYL", fbLists: "MYL" });
+const { autoCapture, igFolders, fbLists, feedButtons } = await chrome.storage.local.get({ autoCapture: true, igFolders: "MYL", fbLists: "MYL", feedButtons: true });
 $("#auto").checked = autoCapture;
+$("#feedButtons").checked = feedButtons;
+$("#feedButtons").onchange = async () => { await chrome.storage.local.set({ feedButtons: $("#feedButtons").checked }); saved(); };
 $("#igFolders").value = igFolders;
 $("#igFolders").onchange = async () => { await chrome.storage.local.set({ igFolders: $("#igFolders").value.trim() || "MYL" }); saved(); };
 $("#auto").onchange = async () => { await chrome.storage.local.set({ autoCapture: $("#auto").checked }); saved(); };
