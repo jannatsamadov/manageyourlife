@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "ManageYourLife",
   "version": "0.6.0",
-  "description": "Fills the open form from your profile after you check it, and sends what you save on LinkedIn, Instagram and Facebook to your MYL Inbox.",
-  "action": { "default_popup": "popup.html", "default_title": "Fill this form (Alt+Shift+F)" },
+  "description": "Fills the open form from your profile after you check it, and sends the pages and posts you pick (any site, YouTube, LinkedIn, Instagram, Facebook) to your MYL Inbox.",
+  "action": { "default_popup": "popup.html", "default_title": "→ MYL and fill this form (Alt+Shift+F)" },
   "options_page": "options.html",
   "background": { "service_worker": "bg.js" },
   "content_scripts": [
