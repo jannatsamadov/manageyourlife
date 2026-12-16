@@ -5,6 +5,7 @@ const SUPABASE = "https://svvnimydbddqxbttofdz.supabase.co";
 const PUBLISHABLE_KEY = "sb_publishable_I3iHd2nIAqL1zw6wiVJgFA_95iSQ5qb"; // public by design (the app's own pages carry it)
 const CAPTURE_FN = `${SUPABASE}/functions/v1/capture`;
 const MAX_SENT = 5000;
+importScripts("pageinfo.js"); // mylCleanUrl, mylPageInfo
 
 // The app's pages, where app.js may pass a one-time sign-in code (#212).
 const APP_ORIGINS = ["https://manageyourlife.netlify.app", "http://localhost:8080"];
@@ -105,17 +106,7 @@ const sourceOf = (url) => {
   return "web";
 };
 
-// A page's address without tracking bits, as its id.
-const cleanUrl = (url) => {
-  try {
-    const u = new URL(url);
-    u.hash = "";
-    for (const k of [...u.searchParams.keys()]) if (/^(utm_|fbclid|igsh|trk|rcm|refId|trackingId)/i.test(k)) u.searchParams.delete(k);
-    return u.toString();
-  } catch {
-    return url;
-  }
-};
+const cleanUrl = (url) => mylCleanUrl(url);
 
 async function send(items) {
   const { sent = {} } = await chrome.storage.local.get({ sent: {} });
@@ -163,33 +154,37 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
+// A page, link, picture or selection → the Inbox. The page itself also gives its title, author (a YouTube channel …)
+// and description, so it can be sorted and read later without opening it again.
 async function captureFrom(info, tab) {
-  const url = cleanUrl(info.linkUrl || info.srcUrl || tab?.url || "");
-  if (!url) return;
-  const selection = (info.selectionText || "").trim();
   const onPage = !info.linkUrl && !info.srcUrl;
+  let page = {};
+  if (onPage && tab?.id) {
+    try {
+      [{ result: page }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: mylPageInfo });
+    } catch { /* a page scripts may not run on: its address and tab title are enough */ }
+  }
+  const url = cleanUrl(info.linkUrl || info.srcUrl || tab?.url || "");
+  if (!url) return { error: "no page" };
+  const selection = (info.selectionText || page?.selection || "").trim();
   const item = {
     source: sourceOf(url),
     id: selection && onPage ? `${url}#${hash(selection)}` : url,
     url,
-    title: onPage ? (tab?.title || "") : "",
-    text: selection,
+    title: onPage ? (page?.title || tab?.title || "") : "",
+    author: page?.author || "",
+    text: [selection, page?.description].filter(Boolean).join("\n\n"),
   };
   const r = await send([item]);
   if (r.error === "login") chrome.runtime.openOptionsPage();
   if (tab?.id) badge(tab.id, r);
+  return r;
 }
 
 chrome.contextMenus.onClicked.addListener((info, tab) => { if (info.menuItemId === "myl") captureFrom(info, tab); });
 
-chrome.commands.onCommand.addListener(async (cmd, tab) => {
-  if (cmd !== "capture-page" || !tab) return;
-  let selectionText = "";
-  try {
-    const [r] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => String(getSelection() || "") });
-    selectionText = r?.result || "";
-  } catch { /* a page scripts may not run on */ }
-  captureFrom({ selectionText }, tab);
+chrome.commands.onCommand.addListener((cmd, tab) => {
+  if (cmd === "capture-page" && tab) captureFrom({}, tab);
 });
 
 // Messages from the pages (capture), the popup (token) and the settings (signin / signout / me).
@@ -201,6 +196,8 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       return r;
     },
     token: async () => ({ token: await accessToken() }),
+    // the popup's "→ MYL": the open tab
+    page: async () => (ownPage(sender) ? captureFrom({}, await chrome.tabs.get(Number(msg.tabId))) : { error: "not allowed" }),
     // only for the extension's own pages (popup, settings), never for a script on a web page
     "profile-get": async () => (ownPage(sender) ? profileGet() : { error: "not allowed" }),
     "profile-save": async () => (ownPage(sender) ? profileSave(msg.form_profile, msg.birth_date) : { error: "not allowed" }),

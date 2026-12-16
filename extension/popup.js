@@ -239,5 +239,17 @@ for (const b of document.querySelectorAll("#lang button")) {
 }
 $("#fill").onclick = fill;
 $("#settings").onclick = () => chrome.runtime.openOptionsPage();
+// "→ MYL": this page (YouTube video, a post, an article …) to the Inbox, with its title, author and description,
+// to sort and read later. The same as right click → MYL or Alt+Shift+S.
+$("#save").onclick = async () => {
+  const [t] = await chrome.tabs.query({ active: true, currentWindow: true });
+  $("#save").disabled = true;
+  const r = await chrome.runtime.sendMessage({ type: "page", tabId: t.id });
+  $("#save").disabled = false;
+  if (r?.error === "login") status("MYL: daxil olun");
+  else if (r?.error) status(`MYL: ${r.error}`);
+  else if (r?.added) { status("→ MYL ✓ Inbox-a əlavə olundu"); $("#save").textContent = "✓ MYL"; }
+  else status("Artıq Inbox-dadır");
+};
 $("#ai").onclick = () => ask(rows.filter((r) => r.f.kind !== "file" && !r.key && norm(r.f.label)));
 start();
